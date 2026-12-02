@@ -73,6 +73,22 @@ function fakeUnipile(input: {
 	return { client, profileLookups };
 }
 
+async function autoField() {
+	return db.fieldDefinition.upsert({
+		where: { entity_key: { entity: "DEAL", key: "auto" } },
+		create: {
+			entity: "DEAL",
+			key: "auto",
+			label: "Auto",
+			type: "CHECKBOX",
+			agentFilled: false,
+			position: 0,
+		},
+		update: {},
+		select: { id: true },
+	});
+}
+
 async function contact(slug: string) {
 	return db.contact.create({
 		data: {
@@ -405,6 +421,100 @@ describe("Unipile DM sync", () => {
 		expect(await db.deal.count({ where: { companyId: replyCompany.id } })).toBe(
 			1,
 		);
+	});
+
+	it("turns auto on for a reply deal only when the contact got automatic outbound", async () => {
+		await db.appSetting.update({
+			where: { id: SETTINGS_ID },
+			data: { unipileDmState: Prisma.JsonNull },
+		});
+		const field = await autoField();
+		const people = await Promise.all(
+			["outreached", "friend"].map(async (kind) => {
+				const company = await db.company.create({
+					data: { name: `UnipileCo ${suffix}-${kind}` },
+					select: { id: true },
+				});
+				const person = await db.contact.create({
+					data: {
+						firstName: kind,
+						lastName: `unipile-${suffix}-${kind}`,
+						linkedinUrl: `https://www.linkedin.com/in/unipile-${suffix}-${kind}`,
+						companyId: company.id,
+						ownerId,
+					},
+					select: { id: true },
+				});
+				return { companyId: company.id, contactId: person.id };
+			}),
+		);
+		const [outreached, friend] = people;
+		if (!outreached || !friend) throw new Error("expected two contacts");
+		await db.activity.create({
+			data: {
+				type: "NOTE",
+				subject: "LinkedIn message sent",
+				contactId: outreached.contactId,
+				direction: "OUT",
+				createdById: ownerId,
+				meta: { automated: true, source: "linkedin-drain" },
+			},
+		});
+		const { client } = fakeUnipile({
+			chats: [
+				{
+					id: "chat-outreached",
+					type: 0,
+					timestamp: minutesAgo(3),
+					attendee_provider_id: "p-outreached",
+				},
+				{
+					id: "chat-friend",
+					type: 0,
+					timestamp: minutesAgo(2),
+					attendee_provider_id: "p-friend",
+				},
+			],
+			messages: {
+				"chat-outreached": [
+					{ text: "Sure, send dates", timestamp: minutesAgo(3), is_sender: 0 },
+				],
+				"chat-friend": [
+					{ text: "Are you hiring?", timestamp: minutesAgo(2), is_sender: 0 },
+				],
+			},
+			relations: {
+				"p-outreached": `unipile-${suffix}-outreached`,
+				"p-friend": `unipile-${suffix}-friend`,
+			},
+			profiles: {},
+		});
+
+		await new UnipileDmSyncService(
+			db,
+			client,
+			filing,
+			stamp,
+			noContactEvents,
+		).run();
+
+		const opened = await db.deal.findMany({
+			where: { companyId: { in: [outreached.companyId, friend.companyId] } },
+			select: { id: true, companyId: true },
+		});
+		expect(opened).toHaveLength(2);
+		expect(
+			await db.fieldValue.findMany({
+				where: { fieldId: field.id, dealId: { in: opened.map((d) => d.id) } },
+				select: { dealId: true, bool: true },
+			}),
+		).toEqual([
+			{
+				dealId:
+					opened.find((d) => d.companyId === outreached.companyId)?.id ?? null,
+				bool: true,
+			},
+		]);
 	});
 
 	it("resolves a new chat before the deferred backlog", async () => {

@@ -17,6 +17,10 @@ import {
 	ActivityStampService,
 	activityTime,
 } from "../crm/activity-stamp.service";
+import {
+	automaticDealFields,
+	receivedAutomaticOutbound,
+} from "../crm/automatic-outbound";
 import { intakeContact } from "../crm/contact-intake";
 import { singleOpenDealId } from "../crm/single-open-deal";
 import { InjectDatabase } from "../database/database.constants";
@@ -114,6 +118,9 @@ export class ExtrovertFilingService {
 			companyId,
 			ownerId: author,
 			stage: "ENGAGED",
+			fields: (await receivedAutomaticOutbound(this.db, contactId))
+				? await automaticDealFields(this.db)
+				: undefined,
 		});
 		await this.deals.attachContact({ dealId: deal.id, contactId });
 		return deal.id;
