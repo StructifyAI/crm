@@ -345,7 +345,12 @@ export class InstantlyFilingService {
 		const deal =
 			(await this.openDealFor(contactId, contact.companyId)) ??
 			(entry.opensDeal && contact.companyId
-				? await this.openReplyDeal(contactId, contact.companyId, author)
+				? await this.openReplyDeal(
+						contactId,
+						contact.companyId,
+						author,
+						entry.campaignId !== null,
+					)
 				: null);
 
 		const activity = await this.db.activity.create({
@@ -402,6 +407,7 @@ export class InstantlyFilingService {
 		contactId: string,
 		companyId: string,
 		ownerId: string,
+		fromCampaign: boolean,
 	): Promise<{ id: string } | null> {
 		const company = await this.db.company.findUnique({
 			where: { id: companyId },
@@ -413,7 +419,7 @@ export class InstantlyFilingService {
 			companyId,
 			ownerId,
 			stage: "ENGAGED",
-			fields: await automaticDealFields(this.db),
+			fields: fromCampaign ? await automaticDealFields(this.db) : undefined,
 		});
 		await this.deals.attachContact({ dealId: deal.id, contactId });
 		return { id: deal.id };
