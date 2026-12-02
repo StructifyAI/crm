@@ -45,6 +45,7 @@ export async function receivedAutomaticOutbound(
 				{ indirectComments: { gt: 0 } },
 				{ likes: { gt: 0 } },
 				{ connectedDate: { not: null } },
+				{ connectionStatus: { in: ["connected", "pending"] } },
 			],
 		},
 		select: { id: true },
