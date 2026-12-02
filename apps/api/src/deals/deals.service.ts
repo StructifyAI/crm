@@ -328,6 +328,9 @@ export class DealsService {
 					},
 					select: { id: true, name: true, companyId: true },
 				});
+				if (input.fields) {
+					await this.fields.applyValues(tx, "DEAL", created.id, input.fields);
+				}
 				await emit({
 					type: "deal.created",
 					record: { kind: "deal", id: created.id },
