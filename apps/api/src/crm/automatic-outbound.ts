@@ -35,5 +35,10 @@ export async function receivedAutomaticOutbound(
 		},
 		select: { id: true },
 	});
-	return touch !== null;
+	if (touch) return true;
+	const prospect = await db.extrovertProspect.findFirst({
+		where: { contactId, campaignId: { not: null } },
+		select: { id: true },
+	});
+	return prospect !== null;
 }

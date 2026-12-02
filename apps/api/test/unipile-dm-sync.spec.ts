@@ -430,7 +430,7 @@ describe("Unipile DM sync", () => {
 		});
 		const field = await autoField();
 		const people = await Promise.all(
-			["outreached", "friend"].map(async (kind) => {
+			["outreached", "friend", "prospect"].map(async (kind) => {
 				const company = await db.company.create({
 					data: { name: `UnipileCo ${suffix}-${kind}` },
 					select: { id: true },
@@ -448,8 +448,21 @@ describe("Unipile DM sync", () => {
 				return { companyId: company.id, contactId: person.id };
 			}),
 		);
-		const [outreached, friend] = people;
-		if (!outreached || !friend) throw new Error("expected two contacts");
+		const [outreached, friend, prospect] = people;
+		if (!outreached || !friend || !prospect) {
+			throw new Error("expected three contacts");
+		}
+		await db.extrovertProspect.create({
+			data: {
+				id: `extrovert-${suffix}-prospect`,
+				contactId: prospect.contactId,
+				campaignId: `campaign-${suffix}`,
+				directComments: 0,
+				indirectComments: 0,
+				likes: 0,
+				lastSeenAt: new Date(),
+			},
+		});
 		await db.activity.create({
 			data: {
 				type: "NOTE",
@@ -474,6 +487,12 @@ describe("Unipile DM sync", () => {
 					timestamp: minutesAgo(2),
 					attendee_provider_id: "p-friend",
 				},
+				{
+					id: "chat-prospect",
+					type: 0,
+					timestamp: minutesAgo(1),
+					attendee_provider_id: "p-prospect",
+				},
 			],
 			messages: {
 				"chat-outreached": [
@@ -482,10 +501,14 @@ describe("Unipile DM sync", () => {
 				"chat-friend": [
 					{ text: "Are you hiring?", timestamp: minutesAgo(2), is_sender: 0 },
 				],
+				"chat-prospect": [
+					{ text: "Tell me more", timestamp: minutesAgo(1), is_sender: 0 },
+				],
 			},
 			relations: {
 				"p-outreached": `unipile-${suffix}-outreached`,
 				"p-friend": `unipile-${suffix}-friend`,
+				"p-prospect": `unipile-${suffix}-prospect`,
 			},
 			profiles: {},
 		});
@@ -499,22 +522,25 @@ describe("Unipile DM sync", () => {
 		).run();
 
 		const opened = await db.deal.findMany({
-			where: { companyId: { in: [outreached.companyId, friend.companyId] } },
+			where: {
+				companyId: {
+					in: [outreached.companyId, friend.companyId, prospect.companyId],
+				},
+			},
 			select: { id: true, companyId: true },
 		});
-		expect(opened).toHaveLength(2);
-		expect(
-			await db.fieldValue.findMany({
-				where: { fieldId: field.id, dealId: { in: opened.map((d) => d.id) } },
-				select: { dealId: true, bool: true },
-			}),
-		).toEqual([
-			{
-				dealId:
-					opened.find((d) => d.companyId === outreached.companyId)?.id ?? null,
-				bool: true,
-			},
-		]);
+		expect(opened).toHaveLength(3);
+		const automatic = await db.fieldValue.findMany({
+			where: { fieldId: field.id, dealId: { in: opened.map((d) => d.id) } },
+			select: { dealId: true, bool: true },
+		});
+		expect(automatic).toHaveLength(2);
+		expect(new Set(automatic.map((value) => value.dealId))).toEqual(
+			new Set(
+				opened.filter((d) => d.companyId !== friend.companyId).map((d) => d.id),
+			),
+		);
+		expect(automatic.every((value) => value.bool)).toBe(true);
 	});
 
 	it("resolves a new chat before the deferred backlog", async () => {
