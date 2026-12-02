@@ -216,9 +216,10 @@ export async function applyCompanySizeBackfill(
 		}
 	}
 
+	const keepStoredRange = contextDev && employeeRange === null;
 	const data = {
 		employeeCount,
-		...(contextDev && employeeRange === null ? {} : { employeeRange }),
+		employeeRange: keepStoredRange ? undefined : employeeRange,
 		employeeSource: contextDev
 			? EmployeeSource.CONTEXT_DEV
 			: EmployeeSource.WEB_SEARCH,
