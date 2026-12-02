@@ -457,7 +457,7 @@ describe("Unipile DM sync", () => {
 				id: `extrovert-${suffix}-prospect`,
 				contactId: prospect.contactId,
 				campaignId: `campaign-${suffix}`,
-				directComments: 0,
+				directComments: 1,
 				indirectComments: 0,
 				likes: 0,
 				lastSeenAt: new Date(),
