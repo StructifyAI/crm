@@ -1412,7 +1412,9 @@ describe("Instantly campaign leads", () => {
 		});
 		const lead = `stray@cold-${domain}`;
 
-		await filing.file(event(lead, { reply_text: "Who is this?" }));
+		await filing.file(
+			event(lead, { campaign_name: undefined, reply_text: "Who is this?" }),
+		);
 
 		const contact = await db.contact.findUniqueOrThrow({
 			where: { email: lead },

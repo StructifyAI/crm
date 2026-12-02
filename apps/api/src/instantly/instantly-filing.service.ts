@@ -63,6 +63,7 @@ type TimelineEntry = {
 	mailbox: string | null;
 	occurredAt: Date;
 	opensDeal?: boolean;
+	fromCampaign?: boolean;
 } & (
 	| { type: typeof ActivityType.EMAIL; direction: ContactDirection }
 	| { type: typeof ActivityType.NOTE; direction?: undefined }
@@ -293,6 +294,7 @@ export class InstantlyFilingService {
 			mailbox: reply.mailbox,
 			occurredAt: reply.occurredAt,
 			opensDeal: true,
+			fromCampaign: reply.campaignId !== null || reply.campaignName !== null,
 		});
 		if (outcome === "filed" && reply.campaignId) {
 			await this.db.instantlyCampaignLead.updateMany({
@@ -349,7 +351,7 @@ export class InstantlyFilingService {
 						contactId,
 						contact.companyId,
 						author,
-						entry.campaignId !== null,
+						entry.fromCampaign === true,
 					)
 				: null);
 
