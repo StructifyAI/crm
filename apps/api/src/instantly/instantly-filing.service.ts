@@ -14,7 +14,6 @@ import { CompanyDirectoryService } from "../companies/company-directory.service"
 import { isMachineDomain } from "../companies/domain";
 import { ContactEventsService } from "../contact-events/contact-events.service";
 import { ActivityStampService } from "../crm/activity-stamp.service";
-import { replyDealFields } from "../crm/automatic-outbound";
 import {
 	intakeContact,
 	racedContact,
@@ -422,9 +421,8 @@ export class InstantlyFilingService {
 				companyId,
 				ownerId,
 				stage: "ENGAGED",
-				fields: await replyDealFields(this.db, fromCampaign),
 			},
-			contactId,
+			{ contactId, automatic: fromCampaign },
 		);
 		return { id: deal.id };
 	}

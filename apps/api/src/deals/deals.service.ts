@@ -36,6 +36,7 @@ import {
 	ActivityStampService,
 	type StampTargets,
 } from "../crm/activity-stamp.service";
+import { replyDealFields } from "../crm/automatic-outbound";
 import { type BulkResult, requireOwner, runBulk } from "../crm/bulk";
 import {
 	blankToNull,
@@ -303,7 +304,10 @@ export class DealsService {
 		};
 	}
 
-	async create(input: DealCreateInput, contactId?: string) {
+	async create(
+		input: DealCreateInput,
+		reply?: { contactId: string; automatic: boolean },
+	) {
 		const stage = input.stage ?? "ENGAGED";
 		const closed = isClosedStage(stage);
 		const now = new Date();
@@ -318,13 +322,18 @@ export class DealsService {
 
 		try {
 			const deal = await this.agent.withCrmEvents(async (tx, emit) => {
-				if (contactId) {
-					const contact = await this.lockContact(tx, contactId);
+				let fields = input.fields ?? {};
+				if (reply) {
+					const contact = await this.lockContact(tx, reply.contactId);
 					if (contact.companyId !== input.companyId) {
 						throw new BadRequestException(
 							"That contact does not work at the deal company.",
 						);
 					}
+					fields = await replyDealFields(
+						tx,
+						reply.automatic ? contact.archivedAt === null : null,
+					);
 				}
 				const created = await tx.deal.create({
 					data: {
@@ -338,16 +347,13 @@ export class DealsService {
 						currency,
 						...fx,
 						expectedCloseDate: parseDate(input.expectedCloseDate),
-						contacts: contactId ? { create: { contactId } } : undefined,
+						contacts: reply
+							? { create: { contactId: reply.contactId } }
+							: undefined,
 					},
 					select: { id: true, name: true, companyId: true },
 				});
-				await this.fields.applyNewRecordValues(
-					tx,
-					"DEAL",
-					created.id,
-					input.fields ?? {},
-				);
+				await this.fields.applyNewRecordValues(tx, "DEAL", created.id, fields);
 				await emit({
 					type: "deal.created",
 					record: { kind: "deal", id: created.id },
@@ -807,8 +813,10 @@ export class DealsService {
 	}
 
 	private async lockContact(tx: Prisma.TransactionClient, contactId: string) {
-		const [contact] = await tx.$queryRaw<Array<{ companyId: string | null }>>`
-			SELECT "companyId" FROM contact WHERE id = ${contactId} FOR NO KEY UPDATE
+		const [contact] = await tx.$queryRaw<
+			Array<{ companyId: string | null; archivedAt: Date | null }>
+		>`
+			SELECT "companyId", "archivedAt" FROM contact WHERE id = ${contactId} FOR NO KEY UPDATE
 		`;
 		if (!contact) {
 			throw new NotFoundException(`No contact with id ${contactId}.`);

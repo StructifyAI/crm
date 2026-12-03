@@ -575,6 +575,92 @@ describe("Unipile DM sync", () => {
 		expect(motions).toEqual(opened.map(() => ({ optionId: motion.directId })));
 	});
 
+	it("files replies from an archived contact without turning on auto", async () => {
+		await db.appSetting.update({
+			where: { id: SETTINGS_ID },
+			data: { unipileDmState: Prisma.JsonNull },
+		});
+		const field = await autoField();
+		const company = await db.company.create({
+			data: { name: `UnipileCo ${suffix}-archived` },
+		});
+		const person = await db.contact.create({
+			data: {
+				firstName: "Archived",
+				lastName: `unipile-${suffix}-archived`,
+				archivedAt: new Date(),
+				companyId: company.id,
+				ownerId,
+			},
+		});
+		const chatId = "chat-archived-reply";
+		const timestamp = minutesAgo(1);
+		const activity = await db.activity.create({
+			data: {
+				type: "NOTE",
+				subject: "LinkedIn message sent",
+				contactId: person.id,
+				direction: "OUT",
+				createdById: ownerId,
+				meta: {
+					automated: true,
+					source: "unipile",
+					unipile: {
+						kind: "dm",
+						chatId,
+						accountId: account.id,
+						syncedThrough: minutesAgo(2),
+					},
+				},
+			},
+		});
+		await db.activity.create({
+			data: {
+				type: "NOTE",
+				contactId: person.id,
+				direction: "OUT",
+				createdById: ownerId,
+				meta: { automated: true, source: "linkedin-drain" },
+			},
+		});
+		const { client } = fakeUnipile({
+			chats: [
+				{ id: chatId, type: 0, timestamp, attendee_provider_id: "p-archived" },
+			],
+			messages: { [chatId]: [{ text: "Let's talk", timestamp, is_sender: 0 }] },
+			relations: {},
+			profiles: {},
+		});
+		const result = await new UnipileDmSyncService(
+			db,
+			client,
+			filing,
+			stamp,
+			noContactEvents,
+		).run();
+
+		expect(result.filed).toBe(1);
+		const deal = await db.deal.findFirstOrThrow({
+			where: { companyId: company.id },
+			include: { contacts: true },
+		});
+		expect(deal.contacts.map(({ contactId }) => contactId)).toEqual([
+			person.id,
+		]);
+		expect(
+			await db.activity.findUnique({
+				where: { id: activity.id },
+				select: { dealId: true },
+			}),
+		).toEqual({ dealId: deal.id });
+		expect(
+			await db.fieldValue.findUnique({
+				where: { fieldId_dealId: { fieldId: field.id, dealId: deal.id } },
+				select: { bool: true },
+			}),
+		).toEqual({ bool: false });
+	});
+
 	it("resolves a new chat before the deferred backlog", async () => {
 		await db.appSetting.update({
 			where: { id: SETTINGS_ID },
