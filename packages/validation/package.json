@@ -30,7 +30,6 @@
 		"./granola": "./src/granola.ts",
 		"./granola-sync-resume": "./src/granola-sync-resume.ts",
 		"./saved-view": "./src/saved-view.ts",
-		"./instantly-webhook": "./src/instantly-webhook.ts",
 		"./instantly-api": "./src/instantly-api.ts",
 		"./linkedin-url": "./src/linkedin-url.ts",
 		"./search-config": "./src/search-config.ts"

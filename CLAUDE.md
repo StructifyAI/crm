@@ -16,9 +16,9 @@ Structify-only commits, including commits submitted upstream and not yet release
 - `feat(api): sync Granola meeting notes onto meetings` — `GRANOLA_API_KEY`, cron
   `/internal/sync/granola`, migrations `granola_sync` and `granola_sync_resume`.
 - `feat: add Instantly connection with campaign sync and mailbox owner mapping` —
-  `INSTANTLY` record source, `InstantlyMailbox`/`InstantlyCampaignLead`, cron
-  `/internal/sync/instantly`, migrations `instantly_connection` and
-  `instantly_backfill`.
+  `INSTANTLY` record source, `InstantlyMailbox`/`InstantlyCampaignLead`, migrations
+  `instantly_connection` and `instantly_backfill`. The Structify `instantly-crm` pipeline
+  sends campaign leads to `POST /rest/instantly/campaign-leads`.
 - `feat(api,app): extrovert connection` — `EXTROVERT` record source,
   `ExtrovertMember`/`ExtrovertProspect`, webhook `/api/extrovert/events/:secret`, cron
   `/internal/sync/extrovert`, migrations `extrovert_connection` and `extrovert_v2_sync`.
@@ -54,13 +54,6 @@ Structify-only commits, including commits submitted upstream and not yet release
 - `feat: show the agent who each synced email was sent to when it files the thread on a
   deal` — `@crm/validation/email-recipients` parses stored recipients once for the
   conversation view and the deal-link request.
-- `feat(api): file Instantly sends and bounces on the contact, company, and open deal` —
-  `email_sent` files an `EMAIL` activity deduped on `email_id`; bounces and unsubscribes
-  mark the campaign lead and file a `NOTE`.
-- `feat(api): poll Instantly sent emails onto the timeline and backfill history` — cron
-  `/internal/sync/instantly-emails` reads `GET /api/v2/emails?email_type=sent`, migrations
-  `instantly_email_sync` and `instantly_email_sync_lease` and
-  `instantly_reply_sync`.
 - `feat(db,agent,api,app): promote the Context.dev employee count onto the company` —
   `Company.employeeCount`/`employeeRange`, migration `company_employees` backfills from
   `companyEnrichment.raw`.

@@ -8,7 +8,6 @@ import { ContactsService } from "../src/contacts/contacts.service";
 import { ActivityStampService } from "../src/crm/activity-stamp.service";
 import { intakeContact } from "../src/crm/contact-intake";
 import { EnrichmentLogService } from "../src/crm/enrichment-log.service";
-import type { DealsService } from "../src/deals/deals.service";
 import type { FieldsService } from "../src/fields/fields.service";
 import { InstantlyFilingService } from "../src/instantly/instantly-filing.service";
 import type { MatchContext } from "../src/mailbox/mailbox-match.service";
@@ -31,14 +30,7 @@ const stamp = new ActivityStampService(db);
 const enrichmentLog = new EnrichmentLogService(db, stamp);
 const companies = new CompanyDirectoryService(agent, enrichmentLog);
 const mailbox = new MailboxMatchService(db, companies, agent, enrichmentLog);
-const instantly = new InstantlyFilingService(
-	db,
-	companies,
-	agent,
-	stamp,
-	noContactEvents,
-	{} as DealsService,
-);
+const instantly = new InstantlyFilingService(db, companies, agent);
 const fields = {
 	queueBackfillForNewRecord: async () => undefined,
 } as unknown as FieldsService;

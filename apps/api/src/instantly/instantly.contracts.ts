@@ -6,30 +6,13 @@ import { z } from "zod";
 import { INSTANTLY } from "./instantly-config";
 
 export const instantlyStatusOutput = z.object({
-	connected: z.boolean(),
-	webhookPath: z.string().nullable(),
-	lastEventAt: z.string().nullable(),
 	canManage: z.boolean(),
 	mailboxes: z.object({
 		total: z.number(),
 		mapped: z.number(),
 	}),
-	apiKeyConfigured: z.boolean(),
 	lastSyncAt: z.string().nullable(),
-	syncError: z.string().nullable(),
 	leads: z.number(),
-	emailsSyncedThrough: z.string().nullable(),
-	repliesSyncedThrough: z.string().nullable(),
-});
-
-export const instantlyApiKeyInput = z.object({
-	apiKey: z.string().trim().min(1),
-});
-
-export const instantlySyncOutput = z.object({
-	emails: z.number(),
-	replies: z.number(),
-	error: z.string().nullable(),
 });
 
 export const instantlyCampaignLeadsInput = z.object({

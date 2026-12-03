@@ -107,19 +107,17 @@ async function ConnectionsSettingsPageContent({
 					},
 				]
 			: []),
-		...(instantly.connected
+		...(instantly.lastSyncAt
 			? [
 					{
 						name: "Instantly",
-						status: instantly.lastEventAt ? (
+						status: (
 							<>
-								Last event <LocalRelativeTime date={instantly.lastEventAt} />
+								Last synced <LocalRelativeTime date={instantly.lastSyncAt} />
 							</>
-						) : (
-							"Connected, waiting for the first event"
 						),
 						bringsIn:
-							"Replies and interested leads from campaigns, filed as contacts",
+							"Campaign leads, sent emails and replies, filed by the instantly-crm pipeline",
 						sends: "Nothing, so nothing here can change Instantly",
 						href: `/${slug}/settings/connections/instantly`,
 						mark: <InstantlyLogo className="size-5 shrink-0" />,

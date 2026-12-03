@@ -1,0 +1,3 @@
+ALTER TABLE "appSetting" DROP CONSTRAINT "appSetting_extrovertConnectionFieldId_fkey";
+
+ALTER TABLE "appSetting" DROP COLUMN "instantlyWebhookSecret", DROP COLUMN "instantlyLastEventAt", DROP COLUMN "instantlyApiKey", DROP COLUMN "instantlyEmailCursor", DROP COLUMN "instantlyEmailLeaseUntil", DROP COLUMN "instantlyReplyCursor", DROP COLUMN "extrovertApiKey", DROP COLUMN "extrovertWebhookSecret", DROP COLUMN "extrovertLastEventAt", DROP COLUMN "extrovertLastSyncAt", DROP COLUMN "extrovertLastSyncError", DROP COLUMN "extrovertSyncResume", DROP COLUMN "extrovertEngagementResume", DROP COLUMN "extrovertEngagementSyncAt", DROP COLUMN "extrovertConnectionFieldId", DROP COLUMN "unipileDmState", DROP COLUMN "unipileDmSyncAt";
