@@ -1,3 +1,5 @@
+import { MAILBOX_WARMUP } from "./mailbox-config";
+
 export function decodeBase64Url(data: string): string {
 	const normalised = data.replace(/-/g, "+").replace(/_/g, "/");
 	const padded = normalised.padEnd(
@@ -90,4 +92,8 @@ export function snippetOf(body: string, limit = 200): string | null {
 	const flat = body.replace(/\s+/g, " ").trim();
 	if (!flat) return null;
 	return flat.length > limit ? `${flat.slice(0, limit - 1)}…` : flat;
+}
+
+export function isWarmupMessage(body: string): boolean {
+	return MAILBOX_WARMUP.tag.test(body);
 }
