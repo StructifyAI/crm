@@ -1,4 +1,4 @@
-import { ActivityType, type Db, Prisma } from "@crm/db";
+import { ActivityType, type Db, EmailClassification, Prisma } from "@crm/db";
 import { activityMeta } from "@crm/validation/activity-meta";
 import {
 	BadRequestException,
@@ -164,7 +164,7 @@ export class ActivitiesService {
 	) {}
 
 	async timeline(input: TimelineInput): Promise<TimelineResult> {
-		const where = this.anchor(input);
+		const where = this.visible(input);
 		Object.assign(where, filterClause(input.filter));
 
 		const rows = await this.db.activity.findMany({
@@ -191,7 +191,7 @@ export class ActivitiesService {
 	async timelineCounts(
 		input: Pick<TimelineInput, "companyId" | "contactId" | "dealId">,
 	): Promise<TimelineCounts> {
-		const anchor = this.anchor(input);
+		const anchor = this.visible(input);
 
 		const [all, notes, upcoming, done, email, meetings] = await Promise.all([
 			this.db.activity.count({ where: anchor }),
@@ -536,6 +536,35 @@ export class ActivitiesService {
 		if (activity.type !== ActivityType.TASK) {
 			throw new BadRequestException(wrongType);
 		}
+	}
+
+	private visible(
+		input: Pick<TimelineInput, "companyId" | "contactId" | "dealId">,
+	): Prisma.ActivityWhereInput {
+		return {
+			...this.anchor(input),
+			OR: [
+				{ emailThreadId: null },
+				{
+					emailThread: {
+						is: {
+							messages: {
+								some: {
+									OR: [
+										{ classification: null },
+										{
+											classification: {
+												not: EmailClassification.AUTOMATED,
+											},
+										},
+									],
+								},
+							},
+						},
+					},
+				},
+			],
+		};
 	}
 
 	private anchor(
