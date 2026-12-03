@@ -292,7 +292,11 @@ export class DuplicatesService {
 			(id) => id !== input.keepId,
 		);
 		if (candidate.kind === DuplicateKind.CONTACT) {
-			await this.contacts.merge({ keepId: input.keepId, mergeIds });
+			await this.contacts.merge({
+				keepId: input.keepId,
+				mergeIds,
+				allowConflictingEmails: true,
+			});
 		} else {
 			await this.companies.merge({ keepId: input.keepId, mergeIds });
 		}
@@ -735,7 +739,11 @@ export class DuplicatesService {
 		reason: string,
 	): Promise<string> {
 		const [keep, merged] = this.keepFirst(left, right);
-		await this.contacts.merge({ keepId: keep.id, mergeIds: [merged.id] });
+		await this.contacts.merge({
+			keepId: keep.id,
+			mergeIds: [merged.id],
+			allowConflictingEmails: true,
+		});
 		await this.markCandidateMerged(DuplicateKind.CONTACT, left.id, right.id);
 		this.logger.log({
 			message: "Duplicate auto-merged",
