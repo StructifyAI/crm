@@ -47,3 +47,7 @@ export const MAILBOX_RECONCILE = {
 	gmailWindowMs: GMAIL_BACKFILL.windowMs,
 	maxMessages: 120,
 } as const;
+
+export const MAILBOX_WARMUP = {
+	tag: /(^|\s)(?=(?:[A-Za-z0-9]{1,12}-\s?){0,2}(?:646cbc9e|b54283a)-)[A-Za-z0-9]{1,12}-\s?[A-Za-z0-9]{1,12}-\s?[A-Za-z0-9]{1,12}-(\s|$)/,
+} as const;

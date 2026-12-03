@@ -25,6 +25,7 @@ import { GoogleModule } from "./google/google.module";
 import { GranolaModule } from "./granola/granola.module";
 import { HealthModule } from "./health/health.module";
 import { InstantlyModule } from "./instantly/instantly.module";
+import { IntakeModule } from "./intake/intake.module";
 import { LoggingModule } from "./logging/logging.module";
 import { logAuthRoute } from "./logging/request-logger.middleware";
 import { MailboxModule } from "./mailbox/mailbox.module";
@@ -68,6 +69,7 @@ import { WorkspaceModule } from "./workspace/workspace.module";
 		FieldsModule,
 		ActivitiesModule,
 		GranolaModule,
+		IntakeModule,
 		AgentModule,
 		EnrichmentModule,
 		DashboardModule,

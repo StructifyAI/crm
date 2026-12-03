@@ -8,6 +8,7 @@ import {
 import {
 	decodeBase64Url,
 	firstMessageId,
+	isWarmupMessage,
 	normaliseMessageId,
 	rootMessageIdFrom,
 	snippetOf,
@@ -374,5 +375,35 @@ describe("snippetOf", () => {
 
 	it("is null for an empty body", () => {
 		expect(snippetOf("   ")).toBeNull();
+	});
+});
+
+describe("isWarmupMessage", () => {
+	it("flags the warmup network's tag wherever it sits in the body", () => {
+		expect(
+			isWarmupMessage(
+				"Is this schedule okay for you? MSEmm1-5cac7i-646cbc9e- Gabby",
+			),
+		).toBe(true);
+		expect(
+			isWarmupMessage(
+				"Appreciate your time, Caroline 646cbc9e-pZEGUa-75d19aat-",
+			),
+		).toBe(true);
+		expect(isWarmupMessage("Regards, Brede 6f4a3f74e- 60hdJd-646cbc9e-")).toBe(
+			true,
+		);
+		expect(isWarmupMessage("Thanks eac65e9w-luSiB-b54283a-")).toBe(true);
+	});
+
+	it("leaves ordinary mail alone", () => {
+		expect(
+			isWarmupMessage(
+				"Our follow-up call is on 2026-12-04 at 1:30pm. See the state-of-the-art line.",
+			),
+		).toBe(false);
+		expect(isWarmupMessage("Order PO-4471-A8 ships Friday.")).toBe(false);
+		expect(isWarmupMessage("Order PO-4471-A8-\nships Friday.")).toBe(false);
+		expect(isWarmupMessage("a state-of-the-\nart line")).toBe(false);
 	});
 });

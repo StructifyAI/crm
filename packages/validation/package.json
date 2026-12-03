@@ -28,6 +28,7 @@
 		"./field-backfill": "./src/field-backfill.ts",
 		"./field-templates": "./src/field-templates.ts",
 		"./granola": "./src/granola.ts",
+		"./mailbox-intake": "./src/mailbox-intake.ts",
 		"./granola-sync-resume": "./src/granola-sync-resume.ts",
 		"./saved-view": "./src/saved-view.ts",
 		"./instantly-api": "./src/instantly-api.ts",
