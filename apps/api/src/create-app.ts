@@ -25,6 +25,7 @@ import { REST_BRIDGE_PATH } from "./trpc/openapi";
 import { createBaseTrpcContext } from "./trpc/trpc.context";
 
 const COMPANY_SIZE_BACKFILL_MAX_BODY_BYTES = 1024 * 1024;
+const REST_BRIDGE_MAX_BODY_BYTES = 4 * 1024 * 1024;
 
 export async function createApp(): Promise<NestExpressApplication> {
 	const app = await NestFactory.create<NestExpressApplication>(
@@ -128,6 +129,7 @@ export async function createApp(): Promise<NestExpressApplication> {
 	restBridge = createOpenApiExpressMiddleware({
 		router: appRouter,
 		createContext: ({ req }) => createBaseTrpcContext(req),
+		maxBodySize: REST_BRIDGE_MAX_BODY_BYTES,
 	});
 
 	return app;
