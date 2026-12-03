@@ -1,5 +1,4 @@
 import { vendorBySlug, vendors } from "@crm/mcp-integrations/catalog";
-import ExtrovertLogo from "@crm/ui/components/brand-logos/extrovert";
 import GoogleLogo from "@crm/ui/components/brand-logos/google";
 import InstantlyLogo from "@crm/ui/components/brand-logos/instantly";
 import MicrosoftLogo from "@crm/ui/components/brand-logos/microsoft";
@@ -37,13 +36,12 @@ async function ConnectionsSettingsPageContent({
 	const queryClient = getServerQueryClient();
 	const trpc = getServerTrpc();
 	const dialogOpen = first(query.add) === "1";
-	const [google, microsoft, slack, instantly, extrovert, mcp] =
+	const [google, microsoft, slack, instantly, mcp] =
 		await Promise.all([
 			queryClient.fetchQuery(trpc.google.status.queryOptions()),
 			queryClient.fetchQuery(trpc.microsoft.status.queryOptions()),
 			queryClient.fetchQuery(trpc.slack.status.queryOptions()),
 			queryClient.fetchQuery(trpc.instantly.status.queryOptions()),
-			queryClient.fetchQuery(trpc.extrovert.status.queryOptions()),
 			queryClient.fetchQuery(trpc.mcp.list.queryOptions()),
 		]);
 	const mcpRows = mcp.entries.flatMap((entry) => {
@@ -129,25 +127,6 @@ async function ConnectionsSettingsPageContent({
 					},
 				]
 			: []),
-		...(extrovert.connected
-			? [
-					{
-						name: "Extrovert",
-						status: extrovert.lastEventAt ? (
-							<>
-								Last event <LocalRelativeTime date={extrovert.lastEventAt} />
-							</>
-						) : (
-							"Connected, waiting for the first event"
-						),
-						bringsIn:
-							"Prospects and LinkedIn engagement from your campaigns, filed as contacts",
-						sends: "Nothing, so nothing here can change Extrovert",
-						href: `/${slug}/settings/connections/extrovert`,
-						mark: <ExtrovertLogo className="size-5 shrink-0" />,
-					},
-				]
-			: []),
 		...mcpRows,
 	];
 
@@ -195,12 +174,6 @@ async function ConnectionsSettingsPageContent({
 							name="Google Workspace"
 							description="File email and meetings against the right company"
 							href={`/${slug}/settings/connections/google`}
-						/>
-						<StarterRow
-							logo={ExtrovertLogo}
-							name="Extrovert"
-							description="File LinkedIn prospects and engagement from commenting campaigns"
-							href={`/${slug}/settings/connections/extrovert`}
 						/>
 						<StarterRow
 							logo={SlackLogo}

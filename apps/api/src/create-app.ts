@@ -20,16 +20,12 @@ import {
 } from "trpc-to-openapi";
 import { AppModule } from "./app.module";
 import type { EnvironmentVariables } from "./config/env.validation";
-import { EXTROVERT } from "./extrovert/extrovert-config";
 import { INSTANTLY } from "./instantly/instantly-config";
 import { ContextLogger } from "./logging/context-logger";
 import { REST_BRIDGE_PATH } from "./trpc/openapi";
 import { createBaseTrpcContext } from "./trpc/trpc.context";
 
-const WEBHOOK_MAX_BODY_BYTES = Math.max(
-	EXTROVERT.webhook.maxBodyBytes,
-	INSTANTLY.webhook.maxBodyBytes,
-);
+const WEBHOOK_MAX_BODY_BYTES = INSTANTLY.webhook.maxBodyBytes;
 const COMPANY_SIZE_BACKFILL_MAX_BODY_BYTES = 1024 * 1024;
 
 export async function createApp(): Promise<NestExpressApplication> {
@@ -46,7 +42,7 @@ export async function createApp(): Promise<NestExpressApplication> {
 	const cronSecret = config.get("CRON_SECRET", { infer: true });
 
 	app.use(helmet());
-	app.use(["/api/extrovert/events", "/api/instantly/events"], readWebhookBody);
+	app.use("/api/instantly/events", readWebhookBody);
 	app.use(
 		"/internal/sync/company-size-backfill",
 		readCompanySizeBackfillBody(cronSecret),

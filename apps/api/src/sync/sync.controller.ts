@@ -35,9 +35,6 @@ import type { EnvironmentVariables } from "../config/env.validation";
 import { ContactClockService } from "../contact-events/contact-clock.service";
 import { ContactEventsSyncService } from "../contact-events/contact-events-sync.service";
 import { ActivityStampService } from "../crm/activity-stamp.service";
-import { ExtrovertEngagementSyncService } from "../extrovert/extrovert-engagement-sync.service";
-import { ExtrovertListSyncService } from "../extrovert/extrovert-list-sync.service";
-import { ExtrovertSyncService } from "../extrovert/extrovert-sync.service";
 import { InstantlyEmailSyncService } from "../instantly/instantly-email-sync.service";
 import { InstantlySyncService } from "../instantly/instantly-sync.service";
 import { LinkedinAdsReportingService } from "../linkedin-ads/linkedin-ads-reporting.service";
@@ -65,9 +62,6 @@ export class SyncController {
 		private readonly sync: MailboxSyncService,
 		private readonly instantly: InstantlySyncService,
 		private readonly instantlyEmails: InstantlyEmailSyncService,
-		private readonly extrovert: ExtrovertSyncService,
-		private readonly extrovertEngagement: ExtrovertEngagementSyncService,
-		private readonly extrovertIcpList: ExtrovertListSyncService,
 		private readonly linkedinAds: LinkedinAdsReportingService,
 		private readonly dealLinks: DealLinkService,
 		private readonly correspondence: CorrespondenceBackfillService,
@@ -167,20 +161,6 @@ export class SyncController {
 		return this.runInstantlyEmails(authorization);
 	}
 
-	@Get("extrovert")
-	@AllowAnonymous()
-	@ApiOperation({ summary: "Run the Extrovert campaign prospect sync" })
-	async extrovertViaGet(@Headers("authorization") authorization?: string) {
-		return this.runExtrovert(authorization);
-	}
-
-	@Post("extrovert")
-	@AllowAnonymous()
-	@ApiExcludeEndpoint()
-	async extrovertViaPost(@Headers("authorization") authorization?: string) {
-		return this.runExtrovert(authorization);
-	}
-
 	@Get("linkedin-ads")
 	@AllowAnonymous()
 	@ApiOperation({
@@ -196,42 +176,6 @@ export class SyncController {
 	@ApiExcludeEndpoint()
 	async linkedinAdsViaPost(@Headers("authorization") authorization?: string) {
 		return this.runLinkedinAds(authorization);
-	}
-
-	@Get("extrovert-engagement")
-	@AllowAnonymous()
-	@ApiOperation({ summary: "Run the Extrovert comment and DM activity sync" })
-	async extrovertEngagementViaGet(
-		@Headers("authorization") authorization?: string,
-	) {
-		return this.runExtrovertEngagement(authorization);
-	}
-
-	@Post("extrovert-engagement")
-	@AllowAnonymous()
-	@ApiExcludeEndpoint()
-	async extrovertEngagementViaPost(
-		@Headers("authorization") authorization?: string,
-	) {
-		return this.runExtrovertEngagement(authorization);
-	}
-
-	@Get("extrovert-icp-list")
-	@AllowAnonymous()
-	@ApiOperation({ summary: "Sync the Extrovert ICP LinkedIn prospect list" })
-	async extrovertIcpListViaGet(
-		@Headers("authorization") authorization?: string,
-	) {
-		return this.runExtrovertIcpList(authorization);
-	}
-
-	@Post("extrovert-icp-list")
-	@AllowAnonymous()
-	@ApiExcludeEndpoint()
-	async extrovertIcpListViaPost(
-		@Headers("authorization") authorization?: string,
-	) {
-		return this.runExtrovertIcpList(authorization);
 	}
 
 	@Get("deal-links")
@@ -486,24 +430,9 @@ export class SyncController {
 		return this.instantlyEmails.run();
 	}
 
-	private async runExtrovert(authorization?: string) {
-		this.assertSecret(authorization);
-		return this.extrovert.run();
-	}
-
 	private async runLinkedinAds(authorization?: string) {
 		this.assertSecret(authorization);
 		return this.linkedinAds.run();
-	}
-
-	private async runExtrovertEngagement(authorization?: string) {
-		this.assertSecret(authorization);
-		return this.extrovertEngagement.run();
-	}
-
-	private async runExtrovertIcpList(authorization?: string) {
-		this.assertSecret(authorization);
-		return this.extrovertIcpList.run();
 	}
 
 	private async runReconcile(authorization?: string) {

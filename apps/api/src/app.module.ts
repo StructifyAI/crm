@@ -20,7 +20,6 @@ import { DatabaseModule } from "./database/database.module";
 import { DealsModule } from "./deals/deals.module";
 import { DuplicatesModule } from "./duplicates/duplicates.module";
 import { EnrichmentModule } from "./enrichment/enrichment.module";
-import { ExtrovertModule } from "./extrovert/extrovert.module";
 import { FieldsModule } from "./fields/fields.module";
 import { GoogleModule } from "./google/google.module";
 import { GranolaModule } from "./granola/granola.module";
@@ -77,7 +76,6 @@ import { WorkspaceModule } from "./workspace/workspace.module";
 		GoogleModule,
 		MicrosoftModule,
 		InstantlyModule,
-		ExtrovertModule,
 		McpModule,
 		SyncModule,
 		SettingsModule,
