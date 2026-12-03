@@ -785,6 +785,48 @@ describe("a record update that fails", () => {
 
 		expect(await db.fieldValue.count({ where: { dealId: deal.id } })).toBe(1);
 	});
+
+	it("refuses a new deal without a required field", async () => {
+		const field = await fields.create({
+			entity: "DEAL",
+			label: "Spec motion",
+			type: "SELECT",
+			options: [{ label: "Direct" }, { label: "Partner" }],
+			agentFilled: false,
+			agentBrief: null,
+			required: true,
+			showOnSheet: true,
+			showOnTable: false,
+			showOnFilter: false,
+		});
+
+		try {
+			await expect(
+				deals.create({ name: `Spec unset ${suffix}`, companyId, ownerId }),
+			).rejects.toThrow("Spec motion cannot be empty.");
+			expect(
+				await db.deal.count({ where: { name: `Spec unset ${suffix}` } }),
+			).toBe(0);
+
+			const deal = await deals.create({
+				name: `Spec direct ${suffix}`,
+				companyId,
+				ownerId,
+				fields: { spec_motion: "Direct" },
+			});
+			expect(
+				await db.fieldValue.findMany({
+					where: { fieldId: field.id, dealId: deal.id },
+					select: { option: { select: { label: true } } },
+				}),
+			).toEqual([{ option: { label: "Direct" } }]);
+		} finally {
+			await db.fieldDefinition.update({
+				where: { id: field.id },
+				data: { required: false },
+			});
+		}
+	});
 });
 
 describe("queueing a backfill", () => {

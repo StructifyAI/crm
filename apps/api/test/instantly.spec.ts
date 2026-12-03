@@ -130,6 +130,48 @@ afterAll(async () => {
 	await db.$disconnect();
 });
 
+async function autoField() {
+	return db.fieldDefinition.upsert({
+		where: { entity_key: { entity: "DEAL", key: "auto" } },
+		create: {
+			entity: "DEAL",
+			key: "auto",
+			label: "Auto",
+			type: "CHECKBOX",
+			agentFilled: false,
+			position: 0,
+		},
+		update: {},
+		select: { id: true },
+	});
+}
+
+async function motionField() {
+	const field = await db.fieldDefinition.upsert({
+		where: { entity_key: { entity: "DEAL", key: "motion" } },
+		create: {
+			entity: "DEAL",
+			key: "motion",
+			label: "Motion",
+			type: "SELECT",
+			agentFilled: false,
+			position: 1,
+		},
+		update: {},
+		select: { id: true },
+	});
+	const direct =
+		(await db.fieldOption.findFirst({
+			where: { fieldId: field.id, label: "Direct" },
+			select: { id: true },
+		})) ??
+		(await db.fieldOption.create({
+			data: { fieldId: field.id, label: "Direct", position: 0 },
+			select: { id: true },
+		}));
+	return { id: field.id, directId: direct.id };
+}
+
 describe("Instantly filing", () => {
 	it("assigns a mapped mailbox owner", async () => {
 		await db.instantlyMailbox.create({
@@ -1327,6 +1369,7 @@ describe("Instantly campaign leads", () => {
 		).toBe(0);
 	});
 	it("opens an Engaged deal owned by the mailbox owner on a cold lead's first reply", async () => {
+		const field = await autoField();
 		const mailbox = `sender-${suffix}@example.test`;
 		await db.instantlyMailbox.create({
 			data: { emailAccount: mailbox, ownerId: mappedOwnerId },
@@ -1336,6 +1379,7 @@ describe("Instantly campaign leads", () => {
 		await filing.file(
 			event(lead, {
 				email_account: mailbox,
+				campaign_id: `campaign-auto-${suffix}`,
 				reply_subject: "Automatic reply: Hello",
 				reply_text: "I am out of office until Monday.",
 			}),
@@ -1343,6 +1387,7 @@ describe("Instantly campaign leads", () => {
 		await filing.file(
 			event(lead, {
 				email_account: mailbox,
+				campaign_id: `campaign-auto-${suffix}`,
 				timestamp: new Date(Date.now() + 60_000).toISOString(),
 				reply_text: "Back now. Send me more.",
 			}),
@@ -1379,6 +1424,45 @@ describe("Instantly campaign leads", () => {
 			{ dealId: opened[0]?.id ?? null },
 			{ dealId: opened[0]?.id ?? null },
 		]);
+		expect(
+			await db.fieldValue.findMany({
+				where: { fieldId: field.id, dealId: opened[0]?.id ?? "" },
+				select: { bool: true },
+			}),
+		).toEqual([{ bool: true }]);
+	});
+	it("opens a Direct deal without Auto on a reply outside a campaign", async () => {
+		const field = await autoField();
+		const motion = await motionField();
+		await db.deal.deleteMany({
+			where: { company: { domain: `cold-${domain}` } },
+		});
+		const lead = `stray@cold-${domain}`;
+
+		await filing.file(
+			event(lead, { campaign_name: undefined, reply_text: "Who is this?" }),
+		);
+
+		const contact = await db.contact.findUniqueOrThrow({
+			where: { email: lead },
+			select: { companyId: true },
+		});
+		const opened = await db.deal.findMany({
+			where: { companyId: contact.companyId ?? "" },
+			select: { id: true },
+		});
+		expect(opened).toHaveLength(1);
+		expect(
+			await db.fieldValue.count({
+				where: { fieldId: field.id, dealId: opened[0]?.id ?? "" },
+			}),
+		).toBe(0);
+		expect(
+			await db.fieldValue.findMany({
+				where: { fieldId: motion.id, dealId: opened[0]?.id ?? "" },
+				select: { optionId: true },
+			}),
+		).toEqual([{ optionId: motion.directId }]);
 	});
 });
 

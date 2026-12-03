@@ -38,6 +38,12 @@ import { parseAsBoolean, useQueryState } from "nuqs";
 import { type ComponentProps, Suspense, useId, useState } from "react";
 import { toast } from "sonner";
 import { CompanyPicker } from "@/components/crm/company-picker";
+import {
+	RequiredFieldSelects,
+	type RequiredFieldValues,
+	requiredFieldInputId,
+	useRequiredFields,
+} from "@/components/crm/fields/required-fields";
 import { useOpenRecord } from "@/components/crm/record-sheet/record-stack";
 import { dealStageLabel, OPEN_STAGES } from "@/lib/deal-stage";
 import { SEARCH_PARAM } from "@/lib/search-param-keys";
@@ -80,6 +86,8 @@ function CreateDealForm({ companyId }: { companyId?: string }) {
 	const [amount, setAmount] = useState("");
 	const [currency, setCurrency] = useState("");
 	const [closeDate, setCloseDate] = useState("");
+	const [fieldValues, setFieldValues] = useState<RequiredFieldValues>({});
+	const required = useRequiredFields("DEAL");
 
 	const nameId = useId();
 	const amountId = useId();
@@ -115,6 +123,7 @@ function CreateDealForm({ companyId }: { companyId?: string }) {
 		setAmount("");
 		setCurrency("");
 		setCloseDate("");
+		setFieldValues({});
 	};
 
 	return (
@@ -126,7 +135,8 @@ function CreateDealForm({ companyId }: { companyId?: string }) {
 				stage !== "DEMO_BOOKED" ||
 				amount !== "" ||
 				(currency !== "" && currency !== (workspaceCurrency || "USD")) ||
-				closeDate !== ""
+				closeDate !== "" ||
+				Object.keys(fieldValues).length > 0
 			}
 			pending={create.isPending}
 			onDiscard={reset}
@@ -155,6 +165,9 @@ function CreateDealForm({ companyId }: { companyId?: string }) {
 							errors["create-deal-company"] = "Choose a company.";
 						if (resolvedOwner === UNSET)
 							errors["create-deal-owner"] = "Choose an owner.";
+						for (const field of required.missing(fieldValues))
+							errors[requiredFieldInputId(field.key)] =
+								`Choose ${field.label.toLowerCase()}.`;
 						if (!validation.validate(event.currentTarget, errors)) return;
 						const parsed = Number.parseFloat(amount);
 						create.mutate({
@@ -167,6 +180,7 @@ function CreateDealForm({ companyId }: { companyId?: string }) {
 								: null,
 							currency: currency || workspaceCurrency,
 							expectedCloseDate: closeDate || null,
+							fields: fieldValues,
 						});
 					}}
 				>
@@ -243,6 +257,16 @@ function CreateDealForm({ companyId }: { companyId?: string }) {
 							{validation.errors["create-deal-owner"]}
 						</FieldError>
 					</Field>
+
+					<RequiredFieldSelects
+						fields={required.fields}
+						values={fieldValues}
+						errors={validation.errors}
+						onChange={(key, value) => {
+							setFieldValues((current) => ({ ...current, [key]: value }));
+							validation.clearError(requiredFieldInputId(key));
+						}}
+					/>
 
 					<Field>
 						<FieldLabel htmlFor="create-deal-stage">Stage</FieldLabel>

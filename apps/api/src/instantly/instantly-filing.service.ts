@@ -14,6 +14,7 @@ import { CompanyDirectoryService } from "../companies/company-directory.service"
 import { isMachineDomain } from "../companies/domain";
 import { ContactEventsService } from "../contact-events/contact-events.service";
 import { ActivityStampService } from "../crm/activity-stamp.service";
+import { replyDealFields } from "../crm/automatic-outbound";
 import {
 	intakeContact,
 	racedContact,
@@ -62,6 +63,7 @@ type TimelineEntry = {
 	mailbox: string | null;
 	occurredAt: Date;
 	opensDeal?: boolean;
+	fromCampaign?: boolean;
 } & (
 	| { type: typeof ActivityType.EMAIL; direction: ContactDirection }
 	| { type: typeof ActivityType.NOTE; direction?: undefined }
@@ -292,6 +294,7 @@ export class InstantlyFilingService {
 			mailbox: reply.mailbox,
 			occurredAt: reply.occurredAt,
 			opensDeal: true,
+			fromCampaign: reply.campaignId !== null || reply.campaignName !== null,
 		});
 		if (outcome === "filed" && reply.campaignId) {
 			await this.db.instantlyCampaignLead.updateMany({
@@ -344,7 +347,12 @@ export class InstantlyFilingService {
 		const deal =
 			(await this.openDealFor(contactId, contact.companyId)) ??
 			(entry.opensDeal && contact.companyId
-				? await this.openReplyDeal(contactId, contact.companyId, author)
+				? await this.openReplyDeal(
+						contactId,
+						contact.companyId,
+						author,
+						entry.fromCampaign === true,
+					)
 				: null);
 
 		const activity = await this.db.activity.create({
@@ -401,6 +409,7 @@ export class InstantlyFilingService {
 		contactId: string,
 		companyId: string,
 		ownerId: string,
+		fromCampaign: boolean,
 	): Promise<{ id: string } | null> {
 		const company = await this.db.company.findUnique({
 			where: { id: companyId },
@@ -412,6 +421,7 @@ export class InstantlyFilingService {
 			companyId,
 			ownerId,
 			stage: "ENGAGED",
+			fields: await replyDealFields(this.db, fromCampaign),
 		});
 		await this.deals.attachContact({ dealId: deal.id, contactId });
 		return { id: deal.id };
