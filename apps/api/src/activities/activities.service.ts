@@ -8,7 +8,10 @@ import {
 } from "@nestjs/common";
 import { z } from "zod";
 import { ContactEventsService } from "../contact-events/contact-events.service";
-import { ActivityStampService } from "../crm/activity-stamp.service";
+import {
+	ActivityStampService,
+	activityTime,
+} from "../crm/activity-stamp.service";
 import { blankToNull } from "../crm/values";
 import { InjectDatabase } from "../database/database.constants";
 import { deadlineIn } from "../mailbox/deadline";
@@ -246,7 +249,7 @@ export class ActivitiesService {
 
 		await this.stamp.touch(
 			{ companyId, contactId: input.contactId, dealId: input.dealId },
-			activity.createdAt,
+			activityTime(activity),
 		);
 		await this.contactEvents.recordActivity(activity.id);
 
