@@ -36,14 +36,13 @@ async function ConnectionsSettingsPageContent({
 	const queryClient = getServerQueryClient();
 	const trpc = getServerTrpc();
 	const dialogOpen = first(query.add) === "1";
-	const [google, microsoft, slack, instantly, mcp] =
-		await Promise.all([
-			queryClient.fetchQuery(trpc.google.status.queryOptions()),
-			queryClient.fetchQuery(trpc.microsoft.status.queryOptions()),
-			queryClient.fetchQuery(trpc.slack.status.queryOptions()),
-			queryClient.fetchQuery(trpc.instantly.status.queryOptions()),
-			queryClient.fetchQuery(trpc.mcp.list.queryOptions()),
-		]);
+	const [google, microsoft, slack, instantly, mcp] = await Promise.all([
+		queryClient.fetchQuery(trpc.google.status.queryOptions()),
+		queryClient.fetchQuery(trpc.microsoft.status.queryOptions()),
+		queryClient.fetchQuery(trpc.slack.status.queryOptions()),
+		queryClient.fetchQuery(trpc.instantly.status.queryOptions()),
+		queryClient.fetchQuery(trpc.mcp.list.queryOptions()),
+	]);
 	const mcpRows = mcp.entries.flatMap((entry) => {
 		const vendor = vendorBySlug(entry.slug);
 		if (!vendor || entry.connection?.status !== "connected") return [];
