@@ -20,11 +20,16 @@ import {
 import { deadlineIn, overdue } from "./deadline";
 import { classifyEmail } from "./email-classification";
 import { EmailClassificationService } from "./email-classification.service";
-import { MAILBOX_CORRESPONDENCE, SYNC_TICK } from "./mailbox-config";
+import {
+	MAILBOX_CORRESPONDENCE,
+	MAILBOX_WARMUP,
+	SYNC_TICK,
+} from "./mailbox-config";
 import {
 	MailboxMatchService,
 	type MatchContext,
 } from "./mailbox-match.service";
+import { isWarmupMessage } from "./message-text";
 import { ThreadWriterService } from "./thread-writer.service";
 
 export type CorrespondenceBackfill = {
@@ -67,7 +72,21 @@ export class CorrespondenceBackfillService {
 		const page = await this.db.emailThread.findMany({
 			where: {
 				id: cursor ? { lt: cursor } : undefined,
-				messages: all ? undefined : { some: { classification: null } },
+				messages: all
+					? undefined
+					: {
+							some: {
+								OR: [
+									{ classification: null },
+									{
+										classification: { not: EmailClassification.AUTOMATED },
+										OR: MAILBOX_WARMUP.keys.map((key) => ({
+											body: { contains: key },
+										})),
+									},
+								],
+							},
+						},
 			},
 			orderBy: { id: "desc" },
 			take: MAILBOX_CORRESPONDENCE.backfillPage,
@@ -93,6 +112,7 @@ export class CorrespondenceBackfillService {
 						recipients: true,
 						classification: true,
 						correspondence: true,
+						body: true,
 					},
 				},
 			},
@@ -142,18 +162,22 @@ export class CorrespondenceBackfillService {
 				thread.messages.map(async (message) => ({
 					id: message.id,
 					correspondence:
-						message.direction === EmailDirection.OUTBOUND ||
-						(await this.verdict(message, context, addressed, verdicts)),
+						!isWarmupMessage(message.body ?? "") &&
+						(message.direction === EmailDirection.OUTBOUND ||
+							(await this.verdict(message, context, addressed, verdicts))),
 				})),
 			);
 			const classificationFlips = thread.messages
-				.filter((message) => all || message.classification === null)
+				.filter(
+					(message) =>
+						all ||
+						message.classification === null ||
+						isWarmupMessage(message.body ?? ""),
+				)
 				.flatMap((message) => {
-					const classification = classifyEmail(
-						message,
-						classificationContext,
-						addressed,
-					);
+					const classification = isWarmupMessage(message.body ?? "")
+						? EmailClassification.AUTOMATED
+						: classifyEmail(message, classificationContext, addressed);
 					return classification !== message.classification
 						? [{ id: message.id, classification }]
 						: [];
