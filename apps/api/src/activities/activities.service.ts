@@ -214,6 +214,14 @@ export class ActivitiesService {
 		input: ActivityCreateInput,
 		actingUserId: string,
 	): Promise<ActivityEntry> {
+		if (input.externalId) {
+			const existing = await this.db.activity.findUnique({
+				where: { externalId: input.externalId },
+				select: ENTRY_SELECT,
+			});
+			if (existing) return serializeEntry(existing);
+		}
+
 		const companyId = await this.resolveCompanyId(input);
 
 		const isTask = input.type === ActivityType.TASK;
@@ -231,6 +239,7 @@ export class ActivitiesService {
 				dealId: input.dealId ?? null,
 				createdById: actingUserId,
 				meta: input.meta,
+				externalId: input.externalId ?? null,
 			},
 			select: ENTRY_SELECT,
 		});

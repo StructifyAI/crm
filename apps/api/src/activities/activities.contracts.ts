@@ -72,6 +72,7 @@ export const activityCreateInput = z
 		dealId: z.string().optional(),
 		direction: z.enum(["OUT", "IN"]).optional(),
 		meta: activityMetaFields.optional(),
+		externalId: z.string().trim().min(1).max(200).optional(),
 	})
 	.refine((input) => input.companyId || input.contactId || input.dealId, {
 		message: "An activity has to be about a company, a contact or a deal.",
