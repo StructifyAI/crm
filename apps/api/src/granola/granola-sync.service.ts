@@ -184,6 +184,26 @@ export class GranolaSyncService {
 		return result;
 	}
 
+	async ingestNotes(notes: readonly GranolaNote[]): Promise<number> {
+		const [internal, suppressedDomains, suppressedEmails] = await Promise.all([
+			this.match.internalIdentity(),
+			this.match.suppressedDomains(),
+			this.match.suppressedEmails(),
+		]);
+		const context: MatchContext = {
+			ourAddresses: internal.addresses,
+			ourDomains: internal.domains,
+			suppressedDomains,
+			suppressedEmails,
+		};
+		let written = 0;
+		for (const note of notes) {
+			const outcome = await this.apply(note, context);
+			if (outcome === "created" || outcome === "updated") written += 1;
+		}
+		return written;
+	}
+
 	private budgetExpired(startedAt: number): boolean {
 		return Date.now() - startedAt >= GRANOLA.tickBudgetMs;
 	}

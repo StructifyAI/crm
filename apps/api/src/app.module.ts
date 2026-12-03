@@ -23,6 +23,7 @@ import { EnrichmentModule } from "./enrichment/enrichment.module";
 import { FieldsModule } from "./fields/fields.module";
 import { GoogleModule } from "./google/google.module";
 import { GranolaModule } from "./granola/granola.module";
+import { IntakeModule } from "./intake/intake.module";
 import { HealthModule } from "./health/health.module";
 import { InstantlyModule } from "./instantly/instantly.module";
 import { LoggingModule } from "./logging/logging.module";
@@ -68,6 +69,7 @@ import { WorkspaceModule } from "./workspace/workspace.module";
 		FieldsModule,
 		ActivitiesModule,
 		GranolaModule,
+		IntakeModule,
 		AgentModule,
 		EnrichmentModule,
 		DashboardModule,

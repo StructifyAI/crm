@@ -442,6 +442,19 @@ export class CalendarSyncService {
 		};
 	}
 
+	async ingestEvents(
+		row: MailboxSync,
+		events: readonly GoogleEvent[],
+	): Promise<number> {
+		const context = await this.matchContext();
+		let written = 0;
+		for (const event of events) {
+			const applied = await this.apply(event, row, context);
+			if (applied !== "ignored") written += 1;
+		}
+		return written;
+	}
+
 	private async matchContext(): Promise<MatchContext> {
 		const [internal, suppressedDomains, suppressedEmails] = await Promise.all([
 			this.match.internalIdentity(),

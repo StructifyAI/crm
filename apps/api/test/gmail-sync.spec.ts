@@ -500,3 +500,34 @@ describe("GmailSyncService incremental", () => {
 		expect(kit.settled).toEqual([{ cursor: "h-200", status: "RUNNING" }]);
 	});
 });
+
+describe("GmailSyncService.ingestMessages", () => {
+	it("stores pushed messages through the thread writer without calling Gmail", async () => {
+		const h = harness({});
+		const row = { id: "sync-1", userId: "user-1" } as MailboxSync;
+		const written = await h.service.ingestMessages(row, "rep@structify.ai", [
+			message("m-1"),
+			message("m-2"),
+		]);
+
+		expect(written).toBe(2);
+		expect(h.stored.map((parsed) => parsed.gmailMessageId)).toEqual([
+			"m-1",
+			"m-2",
+		]);
+		expect(h.fetched).toHaveLength(0);
+	});
+
+	it("counts only messages the writer stores", async () => {
+		const h = harness({
+			storePredicate: (parsed) => parsed.gmailMessageId !== "m-1",
+		});
+		const row = { id: "sync-1", userId: "user-1" } as MailboxSync;
+		const written = await h.service.ingestMessages(row, "rep@structify.ai", [
+			message("m-1"),
+			message("m-2"),
+		]);
+
+		expect(written).toBe(1);
+	});
+});

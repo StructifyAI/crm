@@ -517,3 +517,22 @@ describe("GranolaSyncService", () => {
 		expect(creates).toHaveLength(0);
 	});
 });
+
+describe("GranolaSyncService.ingestNotes", () => {
+	it("files pushed notes without calling Granola", async () => {
+		const { service, creates, requests } = build({ key: undefined });
+		const written = await service.ingestNotes([note({ id: "note-1" })]);
+
+		expect(written).toBe(1);
+		expect(creates).toHaveLength(1);
+		expect(requests).toHaveLength(0);
+	});
+
+	it("does not count a note with no matching owner", async () => {
+		const { service, creates } = build({ key: undefined, owner: null });
+		const written = await service.ingestNotes([note({ id: "note-1" })]);
+
+		expect(written).toBe(0);
+		expect(creates).toHaveLength(0);
+	});
+});

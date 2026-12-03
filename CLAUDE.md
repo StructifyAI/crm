@@ -60,6 +60,10 @@ Structify-only commits, including commits submitted upstream and not yet release
 - `feat(db,agent,api,app): fill company size from a web search when Context.dev has none` —
   `Company.employeeSource`/`employeeSourceUrl`/`employeeCheckedAt`, migration
   `company_employee_source` imports the custom `headcount` field and archives it.
+- `feat(api): accept raw Gmail, Calendar and Granola payloads from Structify pipelines` —
+  REST bridge `POST /intake/gmail`, `/intake/calendar` and `/intake/granola` with an API
+  key; each runs the native sync's writer, so matching, triage, warmup and correspondence
+  rules apply unchanged.
 
 Rules for this branch:
 

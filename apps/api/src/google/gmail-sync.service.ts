@@ -6,8 +6,12 @@ import {
 import { Injectable, Logger } from "@nestjs/common";
 import { z } from "zod";
 import { InjectDatabase } from "../database/database.constants";
-import { type Deadline, overdue } from "../mailbox/deadline";
-import { GMAIL_BACKFILL, MAILBOX_RECONCILE } from "../mailbox/mailbox-config";
+import { type Deadline, deadlineIn, overdue } from "../mailbox/deadline";
+import {
+	GMAIL_BACKFILL,
+	MAILBOX_RECONCILE,
+	SYNC_TICK,
+} from "../mailbox/mailbox-config";
 import { MailboxTokenService } from "../mailbox/mailbox-token.service";
 import {
 	normaliseMessageId,
@@ -672,6 +676,31 @@ export class GmailSyncService {
 		}
 
 		return { written, remaining, finished };
+	}
+
+	async ingestMessages(
+		row: MailboxSync,
+		mailbox: string,
+		messages: readonly GmailMessage[],
+	): Promise<number> {
+		const context = await this.threads.context(deadlineIn(SYNC_TICK.budgetMs));
+		let written = 0;
+		try {
+			for (const message of messages) {
+				const parsed = this.parse(message);
+				if (!parsed) continue;
+				const stored = await this.threads.store(
+					row,
+					{ mailbox, origin: "gmail" },
+					parsed,
+					context,
+				);
+				if (stored) written += 1;
+			}
+		} finally {
+			await this.threads.drain(context);
+		}
+		return written;
 	}
 
 	private parse(message: GmailMessage): IncomingMessage | null {

@@ -29,6 +29,7 @@ import { fieldListInput, fieldListOutput, fieldByKeyInput, serializedFieldOutput
 import { googleConnectionStatusOutput, setAutoCreateInput, suppressDomainInput, suppressDomainOutput, threadInput, emailThreadOutput, calendarEventInput, calendarEventOutput } from "../google/google.contracts";
 import { purgeSyncedDataOutput, revokeAccessOutput, microsoftConnectionStatusOutput, setOutlookAutoCreateInput } from "../microsoft/microsoft.contracts";
 import { instantlyStatusOutput, instantlyCampaignLeadsInput, instantlyCampaignLeadsOutput, instantlyPruneLeadsInput, instantlyPruneLeadsOutput, instantlyMailboxesOutput, instantlyAddMailboxInput, instantlyMailboxOutput, instantlySetMailboxOwnerInput, instantlyRemoveMailboxInput } from "../instantly/instantly.contracts";
+import { gmailIntakeInput, intakeOutput, calendarIntakeInput, granolaIntakeInput } from "@crm/validation/mailbox-intake";
 import { mcpListOutput, mcpGetInput, mcpGetOutput, mcpToolsInput, mcpToolsOutput, mcpStartInput, mcpStartOutput, mcpReconnectInput, mcpReconnectOutput, mcpDisconnectInput, mcpDisconnectOutput, mcpReviewToolsInput, mcpReviewToolsOutput } from "../mcp/mcp.contracts";
 import { savedViewListInput, savedViewListOutput, savedViewCreateInput, savedViewOutput, savedViewUpdateArgs, savedViewIdInput, savedViewDeleteOutput } from "../saved-views/saved-views.contracts";
 import { agentModelOutput, modelCatalogOutput, setAgentModelInput, researchKeyOutput, setResearchKeyInput, archiveRetentionOutput, setArchiveRetentionDaysInput } from "../settings/settings.contracts";
@@ -668,6 +669,20 @@ const appRouter = t.router({
     removeMailbox: publicProcedure
       .input(instantlyRemoveMailboxInput)
       .output(z.void())
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
+  intake: t.router({
+    gmail: publicProcedure
+      .input(gmailIntakeInput)
+      .output(intakeOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    calendar: publicProcedure
+      .input(calendarIntakeInput)
+      .output(intakeOutput)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    granola: publicProcedure
+      .input(granolaIntakeInput)
+      .output(intakeOutput)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   mcp: t.router({
