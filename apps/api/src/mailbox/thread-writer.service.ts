@@ -33,7 +33,7 @@ import {
 	type MatchRequest,
 	type MatchResult,
 } from "./mailbox-match.service";
-import { snippetOf } from "./message-text";
+import { isWarmupMessage, snippetOf } from "./message-text";
 import { type Participant, workDomain } from "./participants";
 
 export type IncomingMessage = {
@@ -150,9 +150,12 @@ export class ThreadWriterService {
 		const dealId = thread?.activity?.dealId ?? null;
 		let companyDomain = thread?.company?.domain ?? null;
 
+		const warmup = isWarmupMessage(parsed.body);
+
 		if (!thread || !companyId || !contactId) {
 			const allowCreate =
 				!thread &&
+				!warmup &&
 				row.autoCreate &&
 				(outbound ||
 					(await this.hasOutboundInThread(parsed.rootId, options.mailbox)));
@@ -209,8 +212,9 @@ export class ThreadWriterService {
 			addressed,
 		);
 		const correspondence =
-			outbound ||
-			(await this.match.corresponds(parsed.from, context, addressed));
+			!warmup &&
+			(outbound ||
+				(await this.match.corresponds(parsed.from, context, addressed)));
 
 		let stored: {
 			threadId: string;
