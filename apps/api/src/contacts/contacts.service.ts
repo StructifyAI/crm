@@ -11,7 +11,11 @@ import {
 import { ICP_STATUSES, type IcpStatus } from "@crm/db/company-icp";
 import { liveContactsByEmail } from "@crm/db/contact-email";
 import { linkedinCandidates, sameLinkedinProfile } from "@crm/db/contact-match";
-import type { FieldDefinitionWithOptions } from "@crm/db/fields";
+import {
+	disableAutoWithoutContacts,
+	type FieldDefinitionWithOptions,
+	lockAutoDeals,
+} from "@crm/db/fields";
 import { lockIdempotencyKey } from "@crm/db/idempotency";
 import {
 	BadRequestException,
@@ -438,10 +442,15 @@ export class ContactsService {
 
 	async archive(id: string): Promise<{ id: string; name: string }> {
 		try {
-			const contact = await this.db.contact.update({
-				where: { id },
-				data: { archivedAt: new Date() },
-				select: { firstName: true, lastName: true },
+			const contact = await this.db.$transaction(async (tx) => {
+				const contact = await tx.contact.update({
+					where: { id },
+					data: { archivedAt: new Date() },
+					select: { firstName: true, lastName: true },
+				});
+				const dealIds = await this.lockContactDeals(tx, [id]);
+				await disableAutoWithoutContacts(tx, dealIds);
+				return contact;
 			});
 
 			this.logger.log({ message: "Contact archived", contactId: id });
@@ -507,6 +516,7 @@ export class ContactsService {
 					tx,
 				);
 
+				const dealIds = await this.lockContactDeals(tx, [id]);
 				await tx.agentTask.deleteMany({ where: { contactId: id } });
 				await tx.agentEvent.deleteMany({ where: { contactId: id } });
 
@@ -514,6 +524,7 @@ export class ContactsService {
 					where: { id },
 					select: { firstName: true, lastName: true, email: true },
 				});
+				await disableAutoWithoutContacts(tx, dealIds);
 
 				const name = nameOf(contact);
 				const suppress = normalizeEmail(contact.email ?? "");
@@ -712,6 +723,7 @@ export class ContactsService {
 			if (sources.some((source) => !source))
 				throw new NotFoundException("A merged contact does not exist.");
 			const merged = sources.filter((row) => row !== undefined);
+			const dealIds = await this.lockContactDeals(tx, mergeIds);
 			const now = new Date();
 			const date = now.toISOString().slice(0, 10);
 			await tx.contact.updateMany({
@@ -914,6 +926,7 @@ export class ContactsService {
 				});
 			}
 
+			await disableAutoWithoutContacts(tx, dealIds);
 			const sourceValues = await tx.fieldValue.findMany({
 				where: { contactId: { in: mergeIds } },
 				include: {
@@ -1037,6 +1050,19 @@ export class ContactsService {
 			filled: result.filled,
 			alternateEmails: result.alternateEmails,
 		};
+	}
+
+	private async lockContactDeals(
+		tx: Prisma.TransactionClient,
+		contactIds: string[],
+	) {
+		const links = await tx.dealContact.findMany({
+			where: { contactId: { in: contactIds } },
+			select: { dealId: true },
+		});
+		const dealIds = links.map(({ dealId }) => dealId);
+		await lockAutoDeals(tx, dealIds);
+		return dealIds;
 	}
 
 	async addEmail(input: {

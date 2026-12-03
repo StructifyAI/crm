@@ -416,14 +416,16 @@ export class InstantlyFilingService {
 			select: { name: true },
 		});
 		if (!company) return null;
-		const deal = await this.deals.create({
-			name: company.name,
-			companyId,
-			ownerId,
-			stage: "ENGAGED",
-			fields: await replyDealFields(this.db, fromCampaign),
-		});
-		await this.deals.attachContact({ dealId: deal.id, contactId });
+		const deal = await this.deals.create(
+			{
+				name: company.name,
+				companyId,
+				ownerId,
+				stage: "ENGAGED",
+				fields: await replyDealFields(this.db, fromCampaign),
+			},
+			contactId,
+		);
 		return { id: deal.id };
 	}
 }

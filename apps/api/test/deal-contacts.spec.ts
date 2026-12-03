@@ -16,13 +16,16 @@ const otherDomain = `elsewhere-${suffix}.test`;
 const agent = {
 	withCrmEvents: withDiscardedCrmEvents,
 } as unknown as AgentTriggerService;
+const fields = new FieldsService(db, {
+	fieldBackfillNewRecords: async () => undefined,
+} as never);
 
 const deals = new DealsService(
 	db,
 	agent,
 	new ActivityStampService(db),
 	new ConversionService(db),
-	new FieldsService(db, { fieldBackfill: async () => undefined } as never),
+	fields,
 	noContactEvents,
 );
 
@@ -170,5 +173,74 @@ describe("bringing a contact onto a deal", () => {
 		await expect(
 			deals.detachContact({ dealId, contactId: championId }),
 		).rejects.toThrow("That contact is not on this deal.");
+	});
+
+	it("rejects enabling auto without an eligible recipient on every field write", async () => {
+		await db.fieldDefinition.upsert({
+			where: { entity_key: { entity: "DEAL", key: "auto" } },
+			create: {
+				entity: "DEAL",
+				key: "auto",
+				label: "Auto",
+				type: "CHECKBOX",
+				position: 0,
+				agentFilled: false,
+			},
+			update: {},
+		});
+		const name = `Invalid auto ${suffix}`;
+		await expect(
+			deals.create({
+				name,
+				companyId,
+				ownerId: userId,
+				fields: { auto: true },
+			}),
+		).rejects.toThrow("Auto requires an eligible deal contact.");
+		expect(await db.deal.count({ where: { companyId, name } })).toBe(0);
+		await deals.attachContact({
+			dealId,
+			contactId: championId,
+			role: "Not primary contact",
+		});
+		await expect(
+			deals.update(dealId, { fields: { auto: true } }),
+		).rejects.toThrow("Auto requires an eligible deal contact.");
+		await expect(
+			db.$transaction((tx) =>
+				fields.applyValues(tx, "DEAL", dealId, { auto: "true" }),
+			),
+		).rejects.toThrow("Auto requires an eligible deal contact.");
+	});
+
+	it("preserves auto until the last eligible recipient is lost", async () => {
+		await deals.setContactRole({ dealId, contactId: championId, role: null });
+		await deals.attachContact({ dealId, contactId: colleagueId });
+		await deals.update(dealId, { fields: { auto: true } });
+		await deals.detachContact({ dealId, contactId: colleagueId });
+		const auto = async () =>
+			(await deals.byId(dealId)).fields.find((field) => field.key === "auto")
+				?.value;
+		expect(await auto()).toBe(true);
+		await deals.setContactRole({
+			dealId,
+			contactId: championId,
+			role: "Not primary contact",
+		});
+		expect(await auto()).toBe(false);
+
+		await deals.setContactRole({ dealId, contactId: championId, role: null });
+		await deals.update(dealId, { fields: { auto: true } });
+		await deals.attachContact({
+			dealId,
+			contactId: championId,
+			role: "Not primary contact",
+		});
+		expect(await auto()).toBe(false);
+
+		await deals.setContactRole({ dealId, contactId: championId, role: null });
+		await deals.update(dealId, { fields: { auto: true } });
+		await deals.detachContact({ dealId, contactId: championId });
+		expect(await auto()).toBe(false);
 	});
 });

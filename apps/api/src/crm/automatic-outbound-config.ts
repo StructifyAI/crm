@@ -1,5 +1,7 @@
+import { AUTO_DEAL_FIELD } from "@crm/db/fields";
+
 export const AUTOMATIC_OUTBOUND = {
-	dealField: "auto",
+	dealField: AUTO_DEAL_FIELD,
 	touchSources: [
 		"extrovert",
 		"linkedin-drain",

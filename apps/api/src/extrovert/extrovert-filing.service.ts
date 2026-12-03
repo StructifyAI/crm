@@ -113,17 +113,19 @@ export class ExtrovertFilingService {
 			select: { name: true },
 		});
 		if (!company) return null;
-		const deal = await this.deals.create({
-			name: company.name,
-			companyId,
-			ownerId: author,
-			stage: "ENGAGED",
-			fields: await replyDealFields(
-				this.db,
-				await receivedAutomaticOutbound(this.db, contactId),
-			),
-		});
-		await this.deals.attachContact({ dealId: deal.id, contactId });
+		const deal = await this.deals.create(
+			{
+				name: company.name,
+				companyId,
+				ownerId: author,
+				stage: "ENGAGED",
+				fields: await replyDealFields(
+					this.db,
+					await receivedAutomaticOutbound(this.db, contactId),
+				),
+			},
+			contactId,
+		);
 		return deal.id;
 	}
 
