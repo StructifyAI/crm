@@ -1460,6 +1460,7 @@ model Activity {
   createdById String
   createdBy   User   @relation("ActivityAuthor", fields: [createdById], references: [id])
   meta        Json?
+  externalId  String? @unique
 
   emailThreadId     String?            @unique
   emailThread       EmailThread?       @relation(fields: [emailThreadId], references: [id], onDelete: Cascade)

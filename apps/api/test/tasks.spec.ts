@@ -162,3 +162,21 @@ describe("task editing", () => {
 		expect(updated.dueAt).toBe("2026-12-03T00:00:00.000Z");
 	});
 });
+
+describe("activity external id", () => {
+	it("files one activity for repeated creates with the same external id", async () => {
+		const externalId = `instantly:${suffix}:reply`;
+		const input = {
+			type: ActivityType.NOTE,
+			body: "Reply from Alex",
+			companyId,
+			externalId,
+		};
+
+		const first = await activities.create(input, userId);
+		const second = await activities.create(input, userId);
+
+		expect(second.id).toBe(first.id);
+		expect(await db.activity.count({ where: { externalId } })).toBe(1);
+	});
+});
