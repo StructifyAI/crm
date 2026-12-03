@@ -26,7 +26,6 @@ import type { ActivityDirectionBackfillService } from "../src/sync/activity-dire
 import type { CompanyDomainBackfillService } from "../src/sync/company-domain-backfill.service";
 import type { MailboxSyncService } from "../src/sync/mailbox-sync.service";
 import { SyncController } from "../src/sync/sync.controller";
-import type { UnipileDmSyncService } from "../src/unipile/unipile-dm-sync.service";
 
 const SECRET = "cron-secret-for-tests";
 
@@ -85,7 +84,6 @@ const unused = {} as unknown as MailboxSyncService &
 	InstantlyEmailSyncService &
 	ExtrovertSyncService &
 	ExtrovertEngagementSyncService &
-	UnipileDmSyncService &
 	ActivityDirectionBackfillService &
 	CompanyDomainBackfillService &
 	ContactEventsSyncService &
@@ -98,7 +96,6 @@ function controller(secret: string | undefined): SyncController {
 	} as unknown as ConfigService<EnvironmentVariables, true>;
 
 	return new SyncController(
-		unused,
 		unused,
 		unused,
 		unused,
