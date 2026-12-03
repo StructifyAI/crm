@@ -13,6 +13,7 @@ import { DealLinkService } from "../src/mailbox/deal-link.service";
 const suffix = process.env.TEST_RUN_ID ?? "tasks-spec";
 const userId = `tasks-user-${suffix}`;
 const domain = `tasks-${suffix}.test`;
+const backdatedDomain = `backdated-${domain}`;
 const stamp = new ActivityStampService(db);
 const contactEvents = new ContactEventsService(db, new ContactClockService(db));
 const activities = new ActivitiesService(
@@ -25,7 +26,9 @@ let companyId: string;
 
 async function clean() {
 	await db.activity.deleteMany({ where: { createdById: userId } });
-	await db.company.deleteMany({ where: { domain } });
+	await db.company.deleteMany({
+		where: { domain: { in: [domain, backdatedDomain] } },
+	});
 	await db.user.deleteMany({ where: { id: userId } });
 }
 
@@ -178,5 +181,29 @@ describe("activity external id", () => {
 
 		expect(second.id).toBe(first.id);
 		expect(await db.activity.count({ where: { externalId } })).toBe(1);
+	});
+
+	it("stamps the company with the time a backdated activity occurred", async () => {
+		const company = await db.company.create({
+			data: { name: "Alex Backdated", domain: backdatedDomain },
+			select: { id: true },
+		});
+		const occurredAt = "2026-11-02T09:00:00.000Z";
+
+		await activities.create(
+			{
+				type: ActivityType.NOTE,
+				body: "Message from Alex",
+				companyId: company.id,
+				occurredAt,
+			},
+			userId,
+		);
+
+		const stamped = await db.company.findUniqueOrThrow({
+			where: { id: company.id },
+			select: { lastActivityAt: true },
+		});
+		expect(stamped.lastActivityAt?.toISOString()).toBe(occurredAt);
 	});
 });
