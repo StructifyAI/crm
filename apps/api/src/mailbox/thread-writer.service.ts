@@ -199,18 +199,22 @@ export class ThreadWriterService {
 					}),
 				)
 			: new Set<string>();
-		const classification = await this.classification.classify(
-			{
-				direction: outbound ? EmailDirection.OUTBOUND : EmailDirection.INBOUND,
-				fromEmail: parsed.from.email,
-				companyId,
-				contactId,
-				dealId,
-				companyDomain,
-			},
-			context,
-			addressed,
-		);
+		const classification = warmup
+			? EmailClassification.AUTOMATED
+			: await this.classification.classify(
+					{
+						direction: outbound
+							? EmailDirection.OUTBOUND
+							: EmailDirection.INBOUND,
+						fromEmail: parsed.from.email,
+						companyId,
+						contactId,
+						dealId,
+						companyDomain,
+					},
+					context,
+					addressed,
+				);
 		const correspondence =
 			!warmup &&
 			(outbound ||
