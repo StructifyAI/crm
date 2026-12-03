@@ -697,6 +697,30 @@ export class FieldsService {
 	): Promise<void> {
 		if (Object.keys(values).length === 0) return;
 
+		await this.write(tx, entity, recordId, values);
+	}
+
+	async applyNewRecordValues(
+		tx: Prisma.TransactionClient,
+		entity: FieldEntity,
+		recordId: string,
+		values: Record<string, unknown>,
+	): Promise<void> {
+		const definitions = await this.write(tx, entity, recordId, values);
+		const missing = definitions.find(
+			(definition) => definition.required && !(definition.key in values),
+		);
+		if (missing) {
+			throw new BadRequestException(`${missing.label} cannot be empty.`);
+		}
+	}
+
+	private async write(
+		tx: Prisma.TransactionClient,
+		entity: FieldEntity,
+		recordId: string,
+		values: Record<string, unknown>,
+	): Promise<FieldDefinitionWithOptions[]> {
 		const definitions = await this.definitionsFor(entity, tx);
 
 		try {
@@ -708,6 +732,8 @@ export class FieldsService {
 
 			throw error;
 		}
+
+		return definitions;
 	}
 
 	private translate(cause: unknown): never {

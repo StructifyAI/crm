@@ -17,6 +17,11 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import { contactName } from "@/components/crm/contact-name";
+import {
+	RequiredFieldSelects,
+	type RequiredFieldValues,
+	useRequiredFields,
+} from "@/components/crm/fields/required-fields";
 import { useCrmCache } from "@/lib/trpc/cache";
 import { useTRPC } from "@/lib/trpc/client";
 
@@ -263,6 +268,8 @@ export function QuickAddDeal({
 	const [name, setName] = useState("");
 	const [amount, setAmount] = useState("");
 	const [closeDate, setCloseDate] = useState("");
+	const [fieldValues, setFieldValues] = useState<RequiredFieldValues>({});
+	const required = useRequiredFields("DEAL");
 
 	const nameId = useId();
 	const amountId = useId();
@@ -304,6 +311,7 @@ export function QuickAddDeal({
 			ownerId: owner,
 			amountCents,
 			expectedCloseDate: closeDate || null,
+			fields: fieldValues,
 		});
 	};
 
@@ -311,7 +319,7 @@ export function QuickAddDeal({
 		<QuickAddForm
 			submitLabel="Create deal"
 			pending={create.isPending}
-			ready={name.trim() !== ""}
+			ready={name.trim() !== "" && required.missing(fieldValues).length === 0}
 			onCancel={onDone}
 			onSubmit={submit}
 		>
@@ -345,6 +353,13 @@ export function QuickAddDeal({
 					placeholder="No date yet"
 				/>
 			</Field>
+			<RequiredFieldSelects
+				fields={required.fields}
+				values={fieldValues}
+				onChange={(key, value) =>
+					setFieldValues((current) => ({ ...current, [key]: value }))
+				}
+			/>
 		</QuickAddForm>
 	);
 }
