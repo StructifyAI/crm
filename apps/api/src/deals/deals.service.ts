@@ -462,10 +462,14 @@ export class DealsService {
 
 	async restore(id: string): Promise<{ id: string; name: string }> {
 		try {
-			const deal = await this.db.deal.update({
-				where: { id },
-				data: { archivedAt: null },
-				select: { name: true },
+			const deal = await this.db.$transaction(async (tx) => {
+				const restored = await tx.deal.update({
+					where: { id },
+					data: { archivedAt: null },
+					select: { name: true },
+				});
+				await disableAutoWithoutContacts(tx, [id]);
+				return restored;
 			});
 
 			this.logger.log({ message: "Deal restored", dealId: id });
@@ -626,6 +630,7 @@ export class DealsService {
 				});
 			}
 			if (isClosedStage(deal.stage) && !closed) {
+				await disableAutoWithoutContacts(tx, [deal.id]);
 				await emit({
 					type: "deal.opened",
 					record: { kind: "deal", id: deal.id },

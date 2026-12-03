@@ -243,4 +243,34 @@ describe("bringing a contact onto a deal", () => {
 		await deals.detachContact({ dealId, contactId: championId });
 		expect(await auto()).toBe(false);
 	});
+
+	it("turns off auto when an ineligible deal is reopened or restored", async () => {
+		const createAutoDeal = async () => {
+			const deal = await deals.create({
+				name: "Return to open",
+				companyId,
+				ownerId: userId,
+			});
+			await deals.attachContact({ dealId: deal.id, contactId: championId });
+			await deals.update(deal.id, { fields: { auto: true } });
+			return deal.id;
+		};
+		const auto = async (id: string) =>
+			(await deals.byId(id)).fields.find((field) => field.key === "auto")
+				?.value;
+
+		const closed = await createAutoDeal();
+		await deals.setStage({ id: closed, stage: "CLOSED_WON" }, userId);
+		await deals.detachContact({ dealId: closed, contactId: championId });
+		expect(await auto(closed)).toBe(true);
+		await deals.setStage({ id: closed, stage: "ENGAGED" }, userId);
+		expect(await auto(closed)).toBe(false);
+
+		const archived = await createAutoDeal();
+		await deals.archive(archived);
+		await deals.detachContact({ dealId: archived, contactId: championId });
+		expect(await auto(archived)).toBe(true);
+		await deals.restore(archived);
+		expect(await auto(archived)).toBe(false);
+	});
 });
