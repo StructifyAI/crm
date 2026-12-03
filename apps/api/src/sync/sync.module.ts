@@ -3,7 +3,6 @@ import { AgentModule } from "../agent/agent.module";
 import { ContactEventsModule } from "../contact-events/contact-events.module";
 import { GoogleModule } from "../google/google.module";
 import { InstantlyModule } from "../instantly/instantly.module";
-import { LinkedinAdsModule } from "../linkedin-ads/linkedin-ads.module";
 import { MailboxModule } from "../mailbox/mailbox.module";
 import { MicrosoftModule } from "../microsoft/microsoft.module";
 import { ActivityDirectionBackfillService } from "./activity-direction-backfill.service";
@@ -19,7 +18,6 @@ import { SyncController } from "./sync.controller";
 		GoogleModule,
 		MicrosoftModule,
 		InstantlyModule,
-		LinkedinAdsModule,
 	],
 	controllers: [SyncController],
 	providers: [

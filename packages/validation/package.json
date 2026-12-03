@@ -32,7 +32,6 @@
 		"./saved-view": "./src/saved-view.ts",
 		"./instantly-webhook": "./src/instantly-webhook.ts",
 		"./instantly-api": "./src/instantly-api.ts",
-		"./linkedin-ads-api": "./src/linkedin-ads-api.ts",
 		"./instantly-sync-resume": "./src/instantly-sync-resume.ts",
 		"./linkedin-url": "./src/linkedin-url.ts",
 		"./search-config": "./src/search-config.ts"
