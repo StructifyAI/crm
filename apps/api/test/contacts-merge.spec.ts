@@ -196,7 +196,11 @@ describe("contact and company merges", () => {
 			data: { dealId: mergeDeal, contactId: kept, role: "Not primary contact" },
 		});
 		const preservedDeal = await createAutoDeal(merged);
-		await contacts.merge({ keepId: kept, mergeIds: [merged] });
+		await contacts.merge({
+			keepId: kept,
+			mergeIds: [merged],
+			allowConflictingEmails: true,
+		});
 		expect(await auto(mergeDeal)).toBe(false);
 		expect(await auto(preservedDeal)).toBe(true);
 	});
@@ -328,7 +332,11 @@ describe("contact and company merges", () => {
 			],
 		});
 
-		const summary = await contacts.merge({ keepId, mergeIds: [mergeId] });
+		const summary = await contacts.merge({
+			keepId,
+			mergeIds: [mergeId],
+			allowConflictingEmails: true,
+		});
 		expect(summary.moved).toMatchObject({
 			activities: 1,
 			emailThreads: 1,
@@ -415,6 +423,40 @@ describe("contact and company merges", () => {
 				})
 			)?.text,
 		).toBe(`Kept note\n\nMerged from ${mergeId} on ${date}\n\nOld note`);
+	});
+
+	it("rejects a merge with conflicting primary emails until confirmed", async () => {
+		const domain = `${suffix()}.test`;
+		const keepId = await contact(`keep-email@${domain}`);
+		const mergeId = await contact(`other-email@${domain}`);
+		await expect(
+			contacts.merge({ keepId, mergeIds: [mergeId] }),
+		).rejects.toThrow("different primary email addresses");
+		expect(
+			(await db.contact.findUnique({ where: { id: mergeId } }))?.archivedAt,
+		).toBeNull();
+
+		const summary = await contacts.merge({
+			keepId,
+			mergeIds: [mergeId],
+			allowConflictingEmails: true,
+		});
+		expect(summary.alternateEmails).toContain(`other-email@${domain}`);
+		expect(
+			(await db.contact.findUnique({ where: { id: mergeId } }))?.archivedAt,
+		).not.toBeNull();
+	});
+
+	it("merges an archived contact that shares the kept contact's email", async () => {
+		const domain = `${suffix()}.test`;
+		const keepId = await contact(`shared@${domain}`);
+		const mergeId = await contact(`placeholder@${domain}`);
+		await db.contact.update({
+			where: { id: mergeId },
+			data: { email: `shared@${domain}`, archivedAt: new Date() },
+		});
+		const summary = await contacts.merge({ keepId, mergeIds: [mergeId] });
+		expect(summary.mergedIds).toEqual([mergeId]);
 	});
 
 	it("matches creating a contact with another live contact's alternate email", async () => {

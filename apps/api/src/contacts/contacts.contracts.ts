@@ -93,6 +93,7 @@ export const contactMergeInput = z
 	.object({
 		keepId: z.string(),
 		mergeIds: z.array(z.string()).min(1).max(25),
+		allowConflictingEmails: z.boolean().optional(),
 	})
 	.superRefine(({ keepId, mergeIds }, context) => {
 		if (new Set(mergeIds).size !== mergeIds.length) {

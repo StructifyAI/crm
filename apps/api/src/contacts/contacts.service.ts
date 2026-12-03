@@ -682,7 +682,11 @@ export class ContactsService {
 		}
 	}
 
-	async merge(input: { keepId: string; mergeIds: string[] }) {
+	async merge(input: {
+		keepId: string;
+		mergeIds: string[];
+		allowConflictingEmails?: boolean;
+	}) {
 		const { keepId, mergeIds } = input;
 		if (
 			mergeIds.length < 1 ||
@@ -723,6 +727,16 @@ export class ContactsService {
 			if (sources.some((source) => !source))
 				throw new NotFoundException("A merged contact does not exist.");
 			const merged = sources.filter((row) => row !== undefined);
+			const primaryEmails = new Set(
+				[kept, ...merged]
+					.map((row) => row.email?.toLowerCase())
+					.filter((email): email is string => Boolean(email)),
+			);
+			if (primaryEmails.size > 1 && !input.allowConflictingEmails) {
+				throw new ConflictException(
+					"These contacts have different primary email addresses. Pass allowConflictingEmails to confirm they are the same person.",
+				);
+			}
 			const dealIds = await this.lockContactDeals(tx, mergeIds);
 			const now = new Date();
 			const date = now.toISOString().slice(0, 10);
