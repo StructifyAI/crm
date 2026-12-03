@@ -237,7 +237,7 @@ A new mailbox takes the owner of its campaign when every mapped mailbox in that
 campaign has the same owner. Other unmapped mailboxes stay unowned.
 No cron walks campaign leads. The Structify `instantly-crm` pipeline walks every
 campaign's leads every 15 minutes, active campaigns first, and sends each page with its
-campaign to `POST /rest/instantly/campaign-leads` (at most 100 leads). The API maps the
+campaign to `POST /rest/instantly/campaign-leads` (at most 25 leads, under the 100 KB body limit). The API maps the
 campaign's mailboxes, fills contact owners and upserts `InstantlyCampaignLead` rows for
 leads that are already contacts. After a full pass the pipeline calls
 `POST /rest/instantly/campaign-leads/prune` with the pass start time, which deletes

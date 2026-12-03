@@ -12,7 +12,7 @@ export const INSTANTLY = {
 	sync: {
 		pageSize: 100,
 		dayMs: 86_400_000,
-		leadsPerRequest: 100,
+		leadsPerRequest: 25,
 	},
 	emails: {
 		pageSize: 25,
