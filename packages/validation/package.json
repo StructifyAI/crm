@@ -16,7 +16,6 @@
 		"./company-domain-backfill": "./src/company-domain-backfill.ts",
 		"./contact-events": "./src/contact-events.ts",
 		"./deal-link": "./src/deal-link.ts",
-		"./headline-judge": "./src/headline-judge.ts",
 		"./email-recipients": "./src/email-recipients.ts",
 		"./email-triage": "./src/email-triage.ts",
 		"./builder-question": "./src/builder-question.ts",
