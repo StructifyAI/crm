@@ -37,7 +37,6 @@ import { ContactEventsSyncService } from "../contact-events/contact-events-sync.
 import { ActivityStampService } from "../crm/activity-stamp.service";
 import { InstantlyEmailSyncService } from "../instantly/instantly-email-sync.service";
 import { InstantlySyncService } from "../instantly/instantly-sync.service";
-import { LinkedinAdsReportingService } from "../linkedin-ads/linkedin-ads-reporting.service";
 import { CorrespondenceBackfillService } from "../mailbox/correspondence-backfill.service";
 import { DealLinkService } from "../mailbox/deal-link.service";
 import { ActivityDirectionBackfillService } from "./activity-direction-backfill.service";
@@ -62,7 +61,6 @@ export class SyncController {
 		private readonly sync: MailboxSyncService,
 		private readonly instantly: InstantlySyncService,
 		private readonly instantlyEmails: InstantlyEmailSyncService,
-		private readonly linkedinAds: LinkedinAdsReportingService,
 		private readonly dealLinks: DealLinkService,
 		private readonly correspondence: CorrespondenceBackfillService,
 		private readonly activityDirections: ActivityDirectionBackfillService,
@@ -159,23 +157,6 @@ export class SyncController {
 		@Headers("authorization") authorization?: string,
 	) {
 		return this.runInstantlyEmails(authorization);
-	}
-
-	@Get("linkedin-ads")
-	@AllowAnonymous()
-	@ApiOperation({
-		summary:
-			"Store daily LinkedIn Ads campaign totals and check the access token expiry",
-	})
-	async linkedinAdsViaGet(@Headers("authorization") authorization?: string) {
-		return this.runLinkedinAds(authorization);
-	}
-
-	@Post("linkedin-ads")
-	@AllowAnonymous()
-	@ApiExcludeEndpoint()
-	async linkedinAdsViaPost(@Headers("authorization") authorization?: string) {
-		return this.runLinkedinAds(authorization);
 	}
 
 	@Get("deal-links")
@@ -428,11 +409,6 @@ export class SyncController {
 	private async runInstantlyEmails(authorization?: string) {
 		this.assertSecret(authorization);
 		return this.instantlyEmails.run();
-	}
-
-	private async runLinkedinAds(authorization?: string) {
-		this.assertSecret(authorization);
-		return this.linkedinAds.run();
 	}
 
 	private async runReconcile(authorization?: string) {
