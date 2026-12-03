@@ -1,4 +1,9 @@
+import {
+	instantlyCampaign,
+	instantlyLead,
+} from "@crm/validation/instantly-api";
 import { z } from "zod";
+import { INSTANTLY } from "./instantly-config";
 
 export const instantlyStatusOutput = z.object({
 	connected: z.boolean(),
@@ -22,12 +27,27 @@ export const instantlyApiKeyInput = z.object({
 });
 
 export const instantlySyncOutput = z.object({
-	campaigns: z.number(),
-	leads: z.number(),
-	created: z.number(),
 	emails: z.number(),
 	replies: z.number(),
 	error: z.string().nullable(),
+});
+
+export const instantlyCampaignLeadsInput = z.object({
+	campaign: instantlyCampaign,
+	leads: z.array(instantlyLead).max(INSTANTLY.sync.leadsPerRequest),
+});
+
+export const instantlyCampaignLeadsOutput = z.object({
+	leads: z.number(),
+	matched: z.number(),
+});
+
+export const instantlyPruneLeadsInput = z.object({
+	before: z.iso.datetime(),
+});
+
+export const instantlyPruneLeadsOutput = z.object({
+	removed: z.number(),
 });
 
 export const instantlyMailboxOutput = z.object({
@@ -55,6 +75,9 @@ export const instantlyRemoveMailboxInput = z.object({
 });
 
 export type InstantlyStatus = z.infer<typeof instantlyStatusOutput>;
+export type InstantlyCampaignLeadsInput = z.infer<
+	typeof instantlyCampaignLeadsInput
+>;
 export type InstantlyMailbox = z.infer<typeof instantlyMailboxOutput>;
 export type InstantlyAddMailboxInput = z.infer<typeof instantlyAddMailboxInput>;
 export type InstantlySetMailboxOwnerInput = z.infer<

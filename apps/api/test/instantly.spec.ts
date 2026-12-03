@@ -64,6 +64,7 @@ const filing = new InstantlyFilingService(
 	deals,
 );
 const ingest = new InstantlyIngestService(db, filing);
+const leadSync = new InstantlySyncService(db, filing);
 
 function event(email: string, overrides: Partial<InstantlyWebhookEvent> = {}) {
 	return {
@@ -835,7 +836,7 @@ describe("Instantly campaign leads", () => {
 		).not.toBeNull();
 	});
 
-	it("syncs campaign leads and removes leads missing from a later run", async () => {
+	it("files campaign leads and prunes leads a later pass did not see", async () => {
 		const mappedMailbox = `mapped-${suffix}@example.test`;
 		const secondMailbox = `second-${suffix}@example.test`;
 		await db.instantlyMailbox.create({
@@ -882,26 +883,9 @@ describe("Instantly campaign leads", () => {
 				{ email: secondLead.email, firstName: "Second" },
 			],
 		});
-		let includeSecond = true;
-		const client = {
-			listCampaigns: async () => [campaign],
-			listLeadSends: async () => [],
-			async listCampaignLeadPage() {
-				return {
-					items: includeSecond ? [firstLead, secondLead] : [firstLead],
-					cursor: null,
-				};
-			},
-		} as unknown as InstantlyClient;
-		const sync = new InstantlySyncService(db, client, filing);
-
-		const firstRun = await sync.run();
-		expect(firstRun).toMatchObject({
-			campaigns: 1,
-			leads: 2,
-			created: 0,
-			error: null,
-		});
+		expect(await leadSync.fileLeads(campaign, [firstLead, secondLead])).toEqual(
+			{ leads: 2, matched: 2 },
+		);
 		const stored = await db.instantlyCampaignLead.findUnique({
 			where: { leadId: firstLead.id },
 			select: { contactId: true, nextContactAt: true },
@@ -925,93 +909,14 @@ describe("Instantly campaign leads", () => {
 			"active",
 		);
 
-		includeSecond = false;
-		await sync.run();
+		const secondPassStartedAt = new Date();
+		await leadSync.fileLeads(campaign, [firstLead]);
+		await leadSync.prune(secondPassStartedAt);
 		expect(
 			await db.instantlyCampaignLead.findUnique({
 				where: { leadId: secondLead.id },
 			}),
 		).toBeNull();
-	});
-
-	it("files a send the email poll missed when the lead shows a newer last contact", async () => {
-		const mailbox = `reconcile-${suffix}@example.test`;
-		await db.appSetting.upsert({
-			where: { id: SETTINGS_ID },
-			create: { id: SETTINGS_ID, instantlyApiKey: "test-key" },
-			update: { instantlyApiKey: "test-key" },
-		});
-		const campaign = {
-			id: `campaign-reconcile-${suffix}`,
-			name: "Cold ICP",
-			status: 1,
-			email_list: [mailbox],
-			sequences: [{ steps: [{ delay: 3 }, { delay: 4 }, { delay: 0 }] }],
-		};
-		const lead = {
-			id: `lead-reconcile-${suffix}`,
-			email: `missed@${domain}`,
-			campaign: campaign.id,
-			status: 1,
-			email_reply_count: 0,
-			timestamp_last_contact: "2026-10-09T12:19:46.915Z",
-			status_summary: {
-				lastStep: {
-					from: mailbox,
-					stepID: "0_0_0",
-					timestamp_executed: "2026-10-09T12:19:46.915Z",
-				},
-			},
-		};
-		await db.contact.create({
-			data: { email: lead.email, firstName: "Lead" },
-		});
-		const asked: string[] = [];
-		const client = {
-			listCampaigns: async () => [campaign],
-			listLeadSends: async (_key: string, leadEmail: string) => {
-				asked.push(leadEmail);
-				return [
-					{
-						id: `email-missed-${suffix}`,
-						timestamp_created: "2026-10-09T12:19:46.000Z",
-						timestamp_email: "2026-10-09T12:19:46.000Z",
-						subject: "preparing your team",
-						to_address_email_list: lead.email,
-						body: { text: "Hi there." },
-						eaccount: mailbox,
-						campaign_id: campaign.id,
-						lead: lead.email,
-					},
-				];
-			},
-			async listCampaignLeadPage() {
-				return { items: [lead], cursor: null };
-			},
-		} as unknown as InstantlyClient;
-		const sync = new InstantlySyncService(db, client, filing);
-
-		expect(await sync.run()).toMatchObject({
-			leads: 1,
-			reconciled: 1,
-			error: null,
-		});
-		expect(asked).toEqual([lead.email]);
-		expect(
-			await db.activity.findMany({
-				where: { contact: { email: lead.email } },
-				select: { type: true, subject: true, occurredAt: true },
-			}),
-		).toEqual([
-			{
-				type: "EMAIL",
-				subject: "preparing your team",
-				occurredAt: new Date("2026-10-09T12:19:46.000Z"),
-			},
-		]);
-
-		expect(await sync.run()).toMatchObject({ reconciled: 0 });
-		expect(asked).toEqual([lead.email]);
 	});
 
 	it("keeps one campaign lead when two Instantly leads now resolve to the same contact", async () => {
@@ -1041,21 +946,15 @@ describe("Instantly campaign leads", () => {
 		});
 		const survivingLead = {
 			id: `lead-survivor-${suffix}`,
-			email: contact.email,
+			email: `merged@${domain}`,
 			campaign: campaign.id,
 			status: 1,
 			email_reply_count: 2,
 		};
-		const client = {
-			listCampaigns: async () => [campaign],
-			listLeadSends: async () => [],
-			async listCampaignLeadPage() {
-				return { items: [survivingLead], cursor: null };
-			},
-		} as unknown as InstantlyClient;
-		const sync = new InstantlySyncService(db, client, filing);
-
-		expect(await sync.run()).toMatchObject({ leads: 1, error: null });
+		expect(await leadSync.fileLeads(campaign, [survivingLead])).toEqual({
+			leads: 1,
+			matched: 1,
+		});
 		expect(
 			await db.instantlyCampaignLead.findMany({
 				where: { contactId: contact.id, campaignId: campaign.id },
@@ -1137,16 +1036,7 @@ describe("Instantly campaign leads", () => {
 				},
 			},
 		];
-		const client = {
-			listCampaigns: async () => [campaign],
-			listLeadSends: async () => [],
-			async listCampaignLeadPage() {
-				return { items: leads, cursor: null };
-			},
-		} as unknown as InstantlyClient;
-		const sync = new InstantlySyncService(db, client, filing);
-
-		await sync.run();
+		await leadSync.fileLeads(campaign, leads);
 
 		expect(
 			await db.contact.findUnique({
@@ -1160,102 +1050,6 @@ describe("Instantly campaign leads", () => {
 				select: { ownerId: true },
 			}),
 		).toEqual({ ownerId: existingOwnerId });
-	});
-
-	it("syncs active campaigns before finished ones", async () => {
-		await db.appSetting.upsert({
-			where: { id: SETTINGS_ID },
-			create: { id: SETTINGS_ID, instantlyApiKey: "test-key" },
-			update: { instantlyApiKey: "test-key" },
-		});
-		const order: string[] = [];
-		const client = {
-			listCampaigns: async () => [
-				{
-					id: `finished-${suffix}`,
-					name: "Finished",
-					status: 3,
-					email_list: [],
-				},
-				{ id: `active-${suffix}`, name: "Active", status: 1, email_list: [] },
-			],
-			listLeadSends: async () => [],
-			async listCampaignLeadPage(_key: string, campaignId: string) {
-				order.push(campaignId);
-				return { items: [], cursor: null };
-			},
-		} as unknown as InstantlyClient;
-
-		await new InstantlySyncService(db, client, filing).run();
-
-		expect(order).toEqual([`active-${suffix}`, `finished-${suffix}`]);
-	});
-
-	it("resumes a cut-off sync and removes missing leads only after a full pass", async () => {
-		await db.appSetting.upsert({
-			where: { id: SETTINGS_ID },
-			create: { id: SETTINGS_ID, instantlyApiKey: "test-key" },
-			update: { instantlyApiKey: "test-key" },
-		});
-		const campaign = {
-			id: `campaign-resume-${suffix}`,
-			name: "Resume",
-			status: 1,
-			email_list: [],
-		};
-		const leadFor = (name: string) => ({
-			id: `lead-${name}-${suffix}`,
-			email: `${name}@${domain}`,
-			campaign: campaign.id,
-			status: 1,
-			email_reply_count: 0,
-		});
-		const stale = leadFor("resume-stale");
-		const first = leadFor("resume-first");
-		const second = leadFor("resume-second");
-		await db.contact.createMany({
-			data: [stale, first, second].map((lead) => ({
-				email: lead.email,
-				firstName: "Resume",
-			})),
-		});
-		const cursors: (string | null)[] = [];
-		let pass: "stale" | "cut-off" | "resumed" = "stale";
-		const client = {
-			listCampaigns: async () => [campaign],
-			listLeadSends: async () => [],
-			async listCampaignLeadPage(
-				_key: string,
-				_campaignId: string,
-				cursor: string | null,
-			) {
-				if (pass === "stale") return { items: [stale], cursor: null };
-				cursors.push(cursor);
-				if (cursor === null) return { items: [first], cursor: "page-2" };
-				if (pass === "cut-off")
-					throw new Error("Instantly request failed with status 429.");
-				return { items: [second], cursor: null };
-			},
-		} as unknown as InstantlyClient;
-		const sync = new InstantlySyncService(db, client, filing);
-		const leadIds = async () =>
-			(
-				await db.instantlyCampaignLead.findMany({
-					where: { campaignId: campaign.id },
-					select: { leadId: true },
-					orderBy: { leadId: "asc" },
-				})
-			).map((row) => row.leadId);
-
-		expect((await sync.run()).complete).toBe(true);
-		pass = "cut-off";
-		expect((await sync.run()).complete).toBe(false);
-		expect(await leadIds()).toEqual([first.id, stale.id]);
-
-		pass = "resumed";
-		expect((await sync.run()).complete).toBe(true);
-		expect(cursors).toEqual([null, "page-2", "page-2"]);
-		expect(await leadIds()).toEqual([first.id, second.id]);
 	});
 
 	it("gives a new campaign mailbox the owner its campaign already has", async () => {
@@ -1285,25 +1079,15 @@ describe("Instantly campaign leads", () => {
 		await db.contact.create({
 			data: { email: lead.email, firstName: "Lead" },
 		});
-		const client = {
-			listCampaigns: async () => [
-				{
-					id: `campaign-new-${suffix}`,
-					name: "New mailboxes",
-					status: 1,
-					email_list: [mappedMailbox, newMailbox],
-				},
-			],
-			listLeadSends: async () => [],
-			async listCampaignLeadPage() {
-				return {
-					items: [{ ...lead, campaign: `campaign-new-${suffix}` }],
-					cursor: null,
-				};
+		await leadSync.fileLeads(
+			{
+				id: `campaign-new-${suffix}`,
+				name: "New mailboxes",
+				status: 1,
+				email_list: [mappedMailbox, newMailbox],
 			},
-		} as unknown as InstantlyClient;
-
-		await new InstantlySyncService(db, client, filing).run();
+			[{ ...lead, campaign: `campaign-new-${suffix}` }],
+		);
 
 		expect(
 			await db.instantlyMailbox.findUnique({
@@ -1338,15 +1122,7 @@ describe("Instantly campaign leads", () => {
 			status: 1,
 			email_reply_count: 0,
 		};
-		const client = {
-			listCampaigns: async () => [campaign],
-			listLeadSends: async () => [],
-			async listCampaignLeadPage() {
-				return { items: [lead], cursor: null };
-			},
-		} as unknown as InstantlyClient;
-
-		await new InstantlySyncService(db, client, filing).run();
+		await leadSync.fileLeads(campaign, [lead]);
 		await filing.fileSend({
 			leadEmail: lead.email,
 			firstName: "Cold",

@@ -18,10 +18,6 @@
 			"schedule": "*/15 * * * *"
 		},
 		{
-			"path": "/internal/sync/instantly",
-			"schedule": "*/15 * * * *"
-		},
-		{
 			"path": "/internal/sync/duplicates",
 			"schedule": "0 * * * *"
 		},

@@ -2,10 +2,8 @@ import {
 	type InstantlyCampaign,
 	type InstantlyEmail,
 	type InstantlyEmailType,
-	type InstantlyLead,
 	parseInstantlyCampaignPage,
 	parseInstantlyEmailPage,
-	parseInstantlyLeadPage,
 } from "@crm/validation/instantly-api";
 import { Injectable } from "@nestjs/common";
 import { INSTANTLY } from "./instantly-config";
@@ -34,19 +32,6 @@ export class InstantlyClient {
 		}
 	}
 
-	async listCampaignLeadPage(
-		key: string,
-		campaignId: string,
-		cursor: string | null,
-	): Promise<{ items: InstantlyLead[]; cursor: string | null }> {
-		const page = parseInstantlyLeadPage(
-			await this.request(key, "/leads/list", cursor ?? undefined, {
-				campaign: campaignId,
-			}),
-		);
-		return { items: page.items, cursor: page.next_starting_after ?? null };
-	}
-
 	async listEmails(
 		key: string,
 		query: EmailQuery,
@@ -62,28 +47,6 @@ export class InstantlyClient {
 		await this.pauseForEmailRateLimit();
 		const page = parseInstantlyEmailPage(await this.fetchJson(key, url));
 		return { items: page.items, cursor: page.next_starting_after ?? null };
-	}
-
-	async listLeadSends(
-		key: string,
-		leadEmail: string,
-	): Promise<InstantlyEmail[]> {
-		const sends: InstantlyEmail[] = [];
-		let cursor: string | null = null;
-
-		while (true) {
-			const url = new URL(`${INSTANTLY.api.baseUrl}/emails`);
-			url.searchParams.set("email_type", "sent");
-			url.searchParams.set("lead", leadEmail);
-			url.searchParams.set("sort_order", "asc");
-			url.searchParams.set("limit", String(INSTANTLY.emails.pageSize));
-			if (cursor) url.searchParams.set("starting_after", cursor);
-			await this.pauseForEmailRateLimit();
-			const page = parseInstantlyEmailPage(await this.fetchJson(key, url));
-			sends.push(...page.items);
-			if (page.items.length === 0 || !page.next_starting_after) return sends;
-			cursor = page.next_starting_after;
-		}
 	}
 
 	private async pauseForEmailRateLimit(): Promise<void> {

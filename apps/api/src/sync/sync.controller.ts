@@ -36,7 +36,6 @@ import { ContactClockService } from "../contact-events/contact-clock.service";
 import { ContactEventsSyncService } from "../contact-events/contact-events-sync.service";
 import { ActivityStampService } from "../crm/activity-stamp.service";
 import { InstantlyEmailSyncService } from "../instantly/instantly-email-sync.service";
-import { InstantlySyncService } from "../instantly/instantly-sync.service";
 import { CorrespondenceBackfillService } from "../mailbox/correspondence-backfill.service";
 import { DealLinkService } from "../mailbox/deal-link.service";
 import { ActivityDirectionBackfillService } from "./activity-direction-backfill.service";
@@ -59,7 +58,6 @@ export class SyncController {
 
 	constructor(
 		private readonly sync: MailboxSyncService,
-		private readonly instantly: InstantlySyncService,
 		private readonly instantlyEmails: InstantlyEmailSyncService,
 		private readonly dealLinks: DealLinkService,
 		private readonly correspondence: CorrespondenceBackfillService,
@@ -123,20 +121,6 @@ export class SyncController {
 	@ApiExcludeEndpoint()
 	async googleViaPost(@Headers("authorization") authorization?: string) {
 		return this.run(authorization);
-	}
-
-	@Get("instantly")
-	@AllowAnonymous()
-	@ApiOperation({ summary: "Run the Instantly campaign lead sync" })
-	async instantlyViaGet(@Headers("authorization") authorization?: string) {
-		return this.runInstantly(authorization);
-	}
-
-	@Post("instantly")
-	@AllowAnonymous()
-	@ApiExcludeEndpoint()
-	async instantlyViaPost(@Headers("authorization") authorization?: string) {
-		return this.runInstantly(authorization);
 	}
 
 	@Get("instantly-emails")
@@ -399,11 +383,6 @@ export class SyncController {
 	private async run(authorization?: string) {
 		this.assertSecret(authorization);
 		return this.sync.runDue();
-	}
-
-	private async runInstantly(authorization?: string) {
-		this.assertSecret(authorization);
-		return this.instantly.run();
 	}
 
 	private async runInstantlyEmails(authorization?: string) {

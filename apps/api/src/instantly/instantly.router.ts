@@ -14,8 +14,12 @@ import { restMeta } from "../trpc/openapi";
 import {
 	instantlyAddMailboxInput,
 	instantlyApiKeyInput,
+	instantlyCampaignLeadsInput,
+	instantlyCampaignLeadsOutput,
 	instantlyMailboxesOutput,
 	instantlyMailboxOutput,
+	instantlyPruneLeadsInput,
+	instantlyPruneLeadsOutput,
 	instantlyRemoveMailboxInput,
 	instantlySetMailboxOwnerInput,
 	instantlyStatusOutput,
@@ -80,6 +84,30 @@ export class InstantlyRouter {
 	})
 	sync(@Ctx() ctx: AuthedTrpcContext) {
 		return this.service.sync(ctx.user.id);
+	}
+
+	@Mutation({
+		input: instantlyCampaignLeadsInput,
+		output: instantlyCampaignLeadsOutput,
+		meta: restMeta("POST", "/instantly/campaign-leads", ["Instantly"]),
+	})
+	fileCampaignLeads(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof instantlyCampaignLeadsInput>,
+	) {
+		return this.service.fileCampaignLeads(input, ctx.user.id);
+	}
+
+	@Mutation({
+		input: instantlyPruneLeadsInput,
+		output: instantlyPruneLeadsOutput,
+		meta: restMeta("POST", "/instantly/campaign-leads/prune", ["Instantly"]),
+	})
+	pruneCampaignLeads(
+		@Ctx() ctx: AuthedTrpcContext,
+		@Input() input: z.infer<typeof instantlyPruneLeadsInput>,
+	) {
+		return this.service.pruneCampaignLeads(new Date(input.before), ctx.user.id);
 	}
 
 	@Query({

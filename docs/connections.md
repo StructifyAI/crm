@@ -235,11 +235,13 @@ Each sending mailbox maps to one workspace member as its contact owner.
 Every sync fills the owner for unowned contacts.
 A new mailbox takes the owner of its campaign when every mapped mailbox in that
 campaign has the same owner. Other unmapped mailboxes stay unowned.
-An optional read-only API key syncs campaign leads every 15 minutes.
-A sync pass that runs out of its tick budget stores its place in
-`AppSetting.instantlySyncResume` (finished campaigns, the current campaign and its lead
-cursor), and the next tick continues from there. Active campaigns go first. Campaign
-leads that a full pass did not see are deleted only when that pass finishes.
+No cron walks campaign leads. The Structify `instantly-crm` pipeline walks every
+campaign's leads every 15 minutes, active campaigns first, and sends each page with its
+campaign to `POST /rest/instantly/campaign-leads` (at most 25 leads, under the 100 KB body limit). The API maps the
+campaign's mailboxes, fills contact owners and upserts `InstantlyCampaignLead` rows for
+leads that are already contacts. After a full pass the pipeline calls
+`POST /rest/instantly/campaign-leads/prune` with the pass start time, which deletes
+campaign leads that pass did not see and sets `instantlyLastSyncAt`.
 Only leads enrolled in campaigns are imported. Lead-list-only leads are ignored.
 The contact status line shows the campaign state and expected next email.
 An `email_sent` webhook updates that status line and files an `EMAIL` activity.
