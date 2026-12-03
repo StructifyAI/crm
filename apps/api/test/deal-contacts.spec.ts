@@ -16,13 +16,16 @@ const otherDomain = `elsewhere-${suffix}.test`;
 const agent = {
 	withCrmEvents: withDiscardedCrmEvents,
 } as unknown as AgentTriggerService;
+const fields = new FieldsService(db, {
+	fieldBackfillNewRecords: async () => undefined,
+} as never);
 
 const deals = new DealsService(
 	db,
 	agent,
 	new ActivityStampService(db),
 	new ConversionService(db),
-	new FieldsService(db, { fieldBackfill: async () => undefined } as never),
+	fields,
 	noContactEvents,
 );
 
@@ -170,5 +173,104 @@ describe("bringing a contact onto a deal", () => {
 		await expect(
 			deals.detachContact({ dealId, contactId: championId }),
 		).rejects.toThrow("That contact is not on this deal.");
+	});
+
+	it("rejects enabling auto without an eligible recipient on every field write", async () => {
+		await db.fieldDefinition.upsert({
+			where: { entity_key: { entity: "DEAL", key: "auto" } },
+			create: {
+				entity: "DEAL",
+				key: "auto",
+				label: "Auto",
+				type: "CHECKBOX",
+				position: 0,
+				agentFilled: false,
+			},
+			update: {},
+		});
+		const name = `Invalid auto ${suffix}`;
+		await expect(
+			deals.create({
+				name,
+				companyId,
+				ownerId: userId,
+				fields: { auto: true },
+			}),
+		).rejects.toThrow("Auto requires an eligible deal contact.");
+		expect(await db.deal.count({ where: { companyId, name } })).toBe(0);
+		await deals.attachContact({
+			dealId,
+			contactId: championId,
+			role: "Not primary contact",
+		});
+		await expect(
+			deals.update(dealId, { fields: { auto: true } }),
+		).rejects.toThrow("Auto requires an eligible deal contact.");
+		await expect(
+			db.$transaction((tx) =>
+				fields.applyValues(tx, "DEAL", dealId, { auto: "true" }),
+			),
+		).rejects.toThrow("Auto requires an eligible deal contact.");
+	});
+
+	it("preserves auto until the last eligible recipient is lost", async () => {
+		await deals.setContactRole({ dealId, contactId: championId, role: null });
+		await deals.attachContact({ dealId, contactId: colleagueId });
+		await deals.update(dealId, { fields: { auto: true } });
+		await deals.detachContact({ dealId, contactId: colleagueId });
+		const auto = async () =>
+			(await deals.byId(dealId)).fields.find((field) => field.key === "auto")
+				?.value;
+		expect(await auto()).toBe(true);
+		await deals.setContactRole({
+			dealId,
+			contactId: championId,
+			role: "Not primary contact",
+		});
+		expect(await auto()).toBe(false);
+
+		await deals.setContactRole({ dealId, contactId: championId, role: null });
+		await deals.update(dealId, { fields: { auto: true } });
+		await deals.attachContact({
+			dealId,
+			contactId: championId,
+			role: "Not primary contact",
+		});
+		expect(await auto()).toBe(false);
+
+		await deals.setContactRole({ dealId, contactId: championId, role: null });
+		await deals.update(dealId, { fields: { auto: true } });
+		await deals.detachContact({ dealId, contactId: championId });
+		expect(await auto()).toBe(false);
+	});
+
+	it("turns off auto when an ineligible deal is reopened or restored", async () => {
+		const createAutoDeal = async () => {
+			const deal = await deals.create({
+				name: "Return to open",
+				companyId,
+				ownerId: userId,
+			});
+			await deals.attachContact({ dealId: deal.id, contactId: championId });
+			await deals.update(deal.id, { fields: { auto: true } });
+			return deal.id;
+		};
+		const auto = async (id: string) =>
+			(await deals.byId(id)).fields.find((field) => field.key === "auto")
+				?.value;
+
+		const closed = await createAutoDeal();
+		await deals.setStage({ id: closed, stage: "CLOSED_WON" }, userId);
+		await deals.detachContact({ dealId: closed, contactId: championId });
+		expect(await auto(closed)).toBe(true);
+		await deals.setStage({ id: closed, stage: "ENGAGED" }, userId);
+		expect(await auto(closed)).toBe(false);
+
+		const archived = await createAutoDeal();
+		await deals.archive(archived);
+		await deals.detachContact({ dealId: archived, contactId: championId });
+		expect(await auto(archived)).toBe(true);
+		await deals.restore(archived);
+		expect(await auto(archived)).toBe(false);
 	});
 });

@@ -2,8 +2,8 @@ import { ContactDirection, type Db } from "@crm/db";
 import { AUTOMATIC_OUTBOUND, REPLY_DEAL } from "./automatic-outbound-config";
 
 export async function replyDealFields(
-	db: Db,
-	automatic: boolean,
+	db: Pick<Db, "fieldDefinition">,
+	auto: boolean | null,
 ): Promise<Record<string, string | boolean>> {
 	const fields = await db.fieldDefinition.findMany({
 		where: {
@@ -20,7 +20,7 @@ export async function replyDealFields(
 						},
 					},
 				},
-				...(automatic
+				...(auto !== null
 					? [{ key: AUTOMATIC_OUTBOUND.dealField, type: "CHECKBOX" as const }]
 					: []),
 			],
@@ -30,7 +30,7 @@ export async function replyDealFields(
 	return Object.fromEntries(
 		fields.map(({ key }) => [
 			key,
-			key === REPLY_DEAL.motionField ? REPLY_DEAL.motion : true,
+			key === REPLY_DEAL.motionField ? REPLY_DEAL.motion : (auto ?? false),
 		]),
 	);
 }

@@ -1,3 +1,5 @@
+import { eligibleDealContact, lockAutoDeals } from "./auto-deal";
+import { AUTO_DEAL_FIELD } from "./auto-deal-config";
 import { ICP_FIELD_KEYS, recomputeCompanyIcp } from "./company-icp";
 import {
 	columnFor,
@@ -15,6 +17,14 @@ import type {
 	FieldValueModel,
 } from "./generated/prisma/models";
 
+export {
+	disableAutoWithoutContacts,
+	lockAutoDeals,
+} from "./auto-deal";
+export {
+	AUTO_DEAL_FIELD,
+	NON_PRIMARY_DEAL_CONTACT_ROLE,
+} from "./auto-deal-config";
 export * from "./fields-shape";
 
 export type FieldDefinitionWithOptions = FieldDefinitionModel & {
@@ -314,7 +324,7 @@ export function attachValues(
 
 export type FieldWriter = Pick<
 	Prisma.TransactionClient,
-	"company" | "$executeRaw"
+	"company" | "dealContact" | "$executeRaw" | "$queryRaw"
 > & {
 	fieldValue: {
 		deleteMany(args: { where: Record<string, unknown> }): Promise<unknown>;
@@ -359,6 +369,26 @@ export async function writeValues(
 	});
 
 	await assertUsersExist(tx, writes);
+
+	if (
+		entity === "DEAL" &&
+		writes.some(
+			({ definition, data }) =>
+				definition.key === AUTO_DEAL_FIELD && data.bool === true,
+		)
+	) {
+		await lockAutoDeals(tx, [recordId]);
+		const recipient = await tx.dealContact.findFirst({
+			where: { dealId: recordId, ...eligibleDealContact },
+			select: { contactId: true },
+		});
+		if (!recipient) {
+			throw new FieldValueError(
+				AUTO_DEAL_FIELD,
+				"Auto requires an eligible deal contact. Attach a live contact whose role is not Not primary contact.",
+			);
+		}
+	}
 
 	for (const { definition, data, stored } of writes) {
 		if (

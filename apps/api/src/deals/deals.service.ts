@@ -12,7 +12,12 @@ import {
 	LOSING_DEAL_STAGES,
 	OPEN_DEAL_STAGES,
 } from "@crm/db/deal-stage";
-import type { FieldDefinitionWithOptions } from "@crm/db/fields";
+import {
+	disableAutoWithoutContacts,
+	type FieldDefinitionWithOptions,
+	lockAutoDeals,
+	NON_PRIMARY_DEAL_CONTACT_ROLE,
+} from "@crm/db/fields";
 import {
 	BadRequestException,
 	Injectable,
@@ -31,6 +36,7 @@ import {
 	ActivityStampService,
 	type StampTargets,
 } from "../crm/activity-stamp.service";
+import { replyDealFields } from "../crm/automatic-outbound";
 import { type BulkResult, requireOwner, runBulk } from "../crm/bulk";
 import {
 	blankToNull,
@@ -298,7 +304,10 @@ export class DealsService {
 		};
 	}
 
-	async create(input: DealCreateInput) {
+	async create(
+		input: DealCreateInput,
+		reply?: { contactId: string; automatic: boolean },
+	) {
 		const stage = input.stage ?? "ENGAGED";
 		const closed = isClosedStage(stage);
 		const now = new Date();
@@ -313,6 +322,19 @@ export class DealsService {
 
 		try {
 			const deal = await this.agent.withCrmEvents(async (tx, emit) => {
+				let fields = input.fields ?? {};
+				if (reply) {
+					const contact = await this.lockContact(tx, reply.contactId);
+					if (contact.companyId !== input.companyId) {
+						throw new BadRequestException(
+							"That contact does not work at the deal company.",
+						);
+					}
+					fields = await replyDealFields(
+						tx,
+						reply.automatic ? contact.archivedAt === null : null,
+					);
+				}
 				const created = await tx.deal.create({
 					data: {
 						name: input.name.trim(),
@@ -325,15 +347,13 @@ export class DealsService {
 						currency,
 						...fx,
 						expectedCloseDate: parseDate(input.expectedCloseDate),
+						contacts: reply
+							? { create: { contactId: reply.contactId } }
+							: undefined,
 					},
 					select: { id: true, name: true, companyId: true },
 				});
-				await this.fields.applyNewRecordValues(
-					tx,
-					"DEAL",
-					created.id,
-					input.fields ?? {},
-				);
+				await this.fields.applyNewRecordValues(tx, "DEAL", created.id, fields);
 				await emit({
 					type: "deal.created",
 					record: { kind: "deal", id: created.id },
@@ -442,10 +462,14 @@ export class DealsService {
 
 	async restore(id: string): Promise<{ id: string; name: string }> {
 		try {
-			const deal = await this.db.deal.update({
-				where: { id },
-				data: { archivedAt: null },
-				select: { name: true },
+			const deal = await this.db.$transaction(async (tx) => {
+				const restored = await tx.deal.update({
+					where: { id },
+					data: { archivedAt: null },
+					select: { name: true },
+				});
+				await disableAutoWithoutContacts(tx, [id]);
+				return restored;
 			});
 
 			this.logger.log({ message: "Deal restored", dealId: id });
@@ -606,6 +630,7 @@ export class DealsService {
 				});
 			}
 			if (isClosedStage(deal.stage) && !closed) {
+				await disableAutoWithoutContacts(tx, [deal.id]);
 				await emit({
 					type: "deal.opened",
 					record: { kind: "deal", id: deal.id },
@@ -661,33 +686,30 @@ export class DealsService {
 	}
 
 	async attachContact(input: DealAttachContactInput) {
-		const company = await this.companyOf(input.dealId);
-		const contact = await this.db.contact.findUnique({
-			where: { id: input.contactId },
-			select: { companyId: true },
-		});
-
-		if (!contact) {
-			throw new NotFoundException(`No contact with id ${input.contactId}.`);
-		}
-
-		if (contact.companyId !== company.id) {
-			throw new BadRequestException(
-				`That contact does not work at ${company.name}.`,
-			);
-		}
-
 		const role = roleOrNull(input.role ?? null);
+		await this.db.$transaction(async (tx) => {
+			const contact = await this.lockContact(tx, input.contactId);
+			await lockAutoDeals(tx, [input.dealId]);
+			const company = await this.companyOf(tx, input.dealId);
+			if (contact.companyId !== company.id) {
+				throw new BadRequestException(
+					`That contact does not work at ${company.name}.`,
+				);
+			}
 
-		await this.db.dealContact.upsert({
-			where: {
-				dealId_contactId: {
-					dealId: input.dealId,
-					contactId: input.contactId,
+			await tx.dealContact.upsert({
+				where: {
+					dealId_contactId: {
+						dealId: input.dealId,
+						contactId: input.contactId,
+					},
 				},
-			},
-			create: { dealId: input.dealId, contactId: input.contactId, role },
-			update: role === null ? {} : { role },
+				create: { dealId: input.dealId, contactId: input.contactId, role },
+				update: role === null ? {} : { role },
+			});
+			if (role === NON_PRIMARY_DEAL_CONTACT_ROLE) {
+				await disableAutoWithoutContacts(tx, [input.dealId]);
+			}
 		});
 
 		this.logger.log({
@@ -700,13 +722,17 @@ export class DealsService {
 	}
 
 	async detachContact(input: DealDetachContactInput) {
-		const { count } = await this.db.dealContact.deleteMany({
-			where: { dealId: input.dealId, contactId: input.contactId },
-		});
+		await this.db.$transaction(async (tx) => {
+			await lockAutoDeals(tx, [input.dealId]);
+			const { count } = await tx.dealContact.deleteMany({
+				where: { dealId: input.dealId, contactId: input.contactId },
+			});
 
-		if (count === 0) {
-			throw new NotFoundException("That contact is not on this deal.");
-		}
+			if (count === 0) {
+				throw new NotFoundException("That contact is not on this deal.");
+			}
+			await disableAutoWithoutContacts(tx, [input.dealId]);
+		});
 
 		this.logger.log({
 			message: "Contact detached from deal",
@@ -720,14 +746,20 @@ export class DealsService {
 	async setContactRole(input: DealContactRoleInput) {
 		const role = roleOrNull(input.role);
 
-		const { count } = await this.db.dealContact.updateMany({
-			where: { dealId: input.dealId, contactId: input.contactId },
-			data: { role },
-		});
+		await this.db.$transaction(async (tx) => {
+			await lockAutoDeals(tx, [input.dealId]);
+			const { count } = await tx.dealContact.updateMany({
+				where: { dealId: input.dealId, contactId: input.contactId },
+				data: { role },
+			});
 
-		if (count === 0) {
-			throw new NotFoundException("That contact is not on this deal.");
-		}
+			if (count === 0) {
+				throw new NotFoundException("That contact is not on this deal.");
+			}
+			if (role === NON_PRIMARY_DEAL_CONTACT_ROLE) {
+				await disableAutoWithoutContacts(tx, [input.dealId]);
+			}
+		});
 
 		return { dealId: input.dealId, contactId: input.contactId, role };
 	}
@@ -785,8 +817,20 @@ export class DealsService {
 		return runBulk(ids, (id) => this.purge(id));
 	}
 
-	private async companyOf(dealId: string) {
-		const deal = await this.db.deal.findUnique({
+	private async lockContact(tx: Prisma.TransactionClient, contactId: string) {
+		const [contact] = await tx.$queryRaw<
+			Array<{ companyId: string | null; archivedAt: Date | null }>
+		>`
+			SELECT "companyId", "archivedAt" FROM contact WHERE id = ${contactId} FOR NO KEY UPDATE
+		`;
+		if (!contact) {
+			throw new NotFoundException(`No contact with id ${contactId}.`);
+		}
+		return contact;
+	}
+
+	private async companyOf(tx: Prisma.TransactionClient, dealId: string) {
+		const deal = await tx.deal.findUnique({
 			where: { id: dealId },
 			select: { company: { select: { id: true, name: true } } },
 		});

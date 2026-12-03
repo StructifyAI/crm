@@ -31,6 +31,7 @@ const agent = {
 	companyCreated: async () => undefined,
 	companyRequested: async () => true,
 	fieldBackfillRecords: async () => ({ queued: 0, merged: 0 }),
+	fieldBackfillNewRecords: async () => ({ queued: 0, merged: 0 }),
 	withCrmEvents: withDiscardedCrmEvents,
 } as unknown as AgentTriggerService;
 const stamp = new ActivityStampService(db);
@@ -67,6 +68,7 @@ const contactIds: string[] = [];
 const userIds: string[] = [];
 const dealIds: string[] = [];
 const fieldDefinitionIds: string[] = [];
+const purgedEmails: string[] = [];
 const suffix = () => randomUUID().replaceAll("-", "");
 let mergeUserId = "";
 
@@ -118,6 +120,9 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+	await db.suppressedContact.deleteMany({
+		where: { email: { in: purgedEmails } },
+	});
 	await db.deal.deleteMany({ where: { id: { in: dealIds } } });
 	await db.contact.deleteMany({ where: { id: { in: contactIds } } });
 	await db.company.deleteMany({ where: { id: { in: companyIds } } });
@@ -129,6 +134,73 @@ afterAll(async () => {
 });
 
 describe("contact and company merges", () => {
+	it("turns off auto when contact archive, purge, or merge leaves no eligible recipient", async () => {
+		const field = await db.fieldDefinition.upsert({
+			where: { entity_key: { entity: "DEAL", key: "auto" } },
+			create: {
+				entity: "DEAL",
+				key: "auto",
+				label: "Auto",
+				type: "CHECKBOX",
+				position: 0,
+				agentFilled: false,
+			},
+			update: {},
+		});
+		const domain = `${suffix()}.test`;
+		const companyId = await company(domain);
+		const otherCompany = await company(`other-${domain}`);
+		const archived = await contact(`archive@${domain}`, companyId);
+		const purgeEmail = `purge@${domain}`;
+		const purged = await contact(purgeEmail, companyId);
+		purgedEmails.push(purgeEmail);
+		const kept = await contact(`keep-auto@${domain}`, companyId);
+		const merged = await contact(`merge-auto@${domain}`, companyId);
+		const createAutoDeal = async (contactId: string, role?: string) => {
+			const deal = await db.deal.create({
+				data: {
+					name: "Auto recipient",
+					companyId,
+					ownerId: mergeUserId,
+					contacts: { create: { contactId, role } },
+				},
+			});
+			dealIds.push(deal.id);
+			await db.$transaction((tx) =>
+				fields.applyValues(tx, "DEAL", deal.id, { auto: true }),
+			);
+			return deal.id;
+		};
+		const auto = async (dealId: string) =>
+			(
+				await db.fieldValue.findUnique({
+					where: { fieldId_dealId: { fieldId: field.id, dealId } },
+					select: { bool: true },
+				})
+			)?.bool;
+		const archiveDeal = await createAutoDeal(archived);
+		await contacts.archive(archived);
+		expect(await auto(archiveDeal)).toBe(false);
+		expect(await db.dealContact.count({ where: { dealId: archiveDeal } })).toBe(
+			1,
+		);
+
+		const purgeDeal = await createAutoDeal(purged);
+		await contacts.update(purged, { companyId: otherCompany });
+		expect(await auto(purgeDeal)).toBe(true);
+		await contacts.purge(purged);
+		expect(await auto(purgeDeal)).toBe(false);
+
+		const mergeDeal = await createAutoDeal(merged);
+		await db.dealContact.create({
+			data: { dealId: mergeDeal, contactId: kept, role: "Not primary contact" },
+		});
+		const preservedDeal = await createAutoDeal(merged);
+		await contacts.merge({ keepId: kept, mergeIds: [merged] });
+		expect(await auto(mergeDeal)).toBe(false);
+		expect(await auto(preservedDeal)).toBe(true);
+	});
+
 	it("moves contact records, archives an archived source, and preserves its primary email", async () => {
 		const domain = `${suffix()}.test`;
 		const companyId = await company(domain);

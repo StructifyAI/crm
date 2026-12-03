@@ -14,7 +14,6 @@ import { CompanyDirectoryService } from "../companies/company-directory.service"
 import { isMachineDomain } from "../companies/domain";
 import { ContactEventsService } from "../contact-events/contact-events.service";
 import { ActivityStampService } from "../crm/activity-stamp.service";
-import { replyDealFields } from "../crm/automatic-outbound";
 import {
 	intakeContact,
 	racedContact,
@@ -416,14 +415,15 @@ export class InstantlyFilingService {
 			select: { name: true },
 		});
 		if (!company) return null;
-		const deal = await this.deals.create({
-			name: company.name,
-			companyId,
-			ownerId,
-			stage: "ENGAGED",
-			fields: await replyDealFields(this.db, fromCampaign),
-		});
-		await this.deals.attachContact({ dealId: deal.id, contactId });
+		const deal = await this.deals.create(
+			{
+				name: company.name,
+				companyId,
+				ownerId,
+				stage: "ENGAGED",
+			},
+			{ contactId, automatic: fromCampaign },
+		);
 		return { id: deal.id };
 	}
 }
