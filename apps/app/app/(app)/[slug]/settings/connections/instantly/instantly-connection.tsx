@@ -159,7 +159,7 @@ export function InstantlyConnection({
 				if (result.error) toast.error(result.error);
 				else
 					toast.success(
-						`Synced ${result.leads} leads from ${result.campaigns} campaigns and filed ${result.emails} new emails and ${result.replies} replies`,
+						`Filed ${result.emails} new emails and ${result.replies} replies`,
 					);
 				router.refresh();
 			},

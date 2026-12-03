@@ -10,7 +10,6 @@ import type { ContactClockService } from "../src/contact-events/contact-clock.se
 import type { ContactEventsSyncService } from "../src/contact-events/contact-events-sync.service";
 import type { ActivityStampService } from "../src/crm/activity-stamp.service";
 import type { InstantlyEmailSyncService } from "../src/instantly/instantly-email-sync.service";
-import type { InstantlySyncService } from "../src/instantly/instantly-sync.service";
 import type {
 	CorrespondenceBackfill,
 	CorrespondenceBackfillService,
@@ -77,7 +76,6 @@ const contactEvents = {
 } as unknown as ContactEventsSyncService;
 
 const unused = {} as unknown as MailboxSyncService &
-	InstantlySyncService &
 	InstantlyEmailSyncService &
 	ActivityDirectionBackfillService &
 	CompanyDomainBackfillService &
@@ -90,7 +88,6 @@ function controller(secret: string | undefined): SyncController {
 	} as unknown as ConfigService<EnvironmentVariables, true>;
 
 	return new SyncController(
-		unused,
 		unused,
 		unused,
 		dealLinks,

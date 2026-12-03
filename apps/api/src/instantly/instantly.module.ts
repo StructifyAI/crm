@@ -31,6 +31,6 @@ import { InstantlySyncService } from "./instantly-sync.service";
 		InstantlyRouter,
 		InstantlyService,
 	],
-	exports: [InstantlySyncService, InstantlyEmailSyncService],
+	exports: [InstantlyEmailSyncService],
 })
 export class InstantlyModule {}

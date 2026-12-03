@@ -12,6 +12,7 @@ import { AgentAccessService } from "../agent/agent-access.service";
 import { InjectDatabase } from "../database/database.constants";
 import type {
 	InstantlyAddMailboxInput,
+	InstantlyCampaignLeadsInput,
 	InstantlyMailbox,
 	InstantlySetMailboxOwnerInput,
 	InstantlyStatus,
@@ -90,14 +91,22 @@ export class InstantlyService {
 
 	async sync(userId: string) {
 		await this.assertCanManage(userId);
-		const leads = await this.syncService.run();
 		const emails = await this.emailSync.run();
 		return {
-			...leads,
 			emails: emails.filed,
 			replies: emails.repliesFiled,
-			error: leads.error ?? emails.error,
+			error: emails.error,
 		};
+	}
+
+	async fileCampaignLeads(input: InstantlyCampaignLeadsInput, userId: string) {
+		await this.assertCanManage(userId);
+		return this.syncService.fileLeads(input.campaign, input.leads);
+	}
+
+	async pruneCampaignLeads(before: Date, userId: string) {
+		await this.assertCanManage(userId);
+		return this.syncService.prune(before);
 	}
 
 	async connect(userId: string): Promise<InstantlyStatus> {
