@@ -34,7 +34,10 @@ export const gmailMessage = z.object({
 	snippet: z.string().optional(),
 	internalDate: z.string().optional(),
 	historyId: z.string().optional(),
-	payload: gmailPart.optional(),
+	payload: z
+		.custom<GmailPartInput>((value) => gmailPart.safeParse(value).success)
+		.meta({ type: "object" })
+		.optional(),
 });
 
 const googleEventTime = z.object({
