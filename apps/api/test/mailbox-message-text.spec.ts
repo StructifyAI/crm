@@ -394,6 +394,10 @@ describe("isWarmupMessage", () => {
 			true,
 		);
 		expect(isWarmupMessage("Thanks eac65e9w-luSiB-b54283a-")).toBe(true);
+		expect(isWarmupMessage("Alex\r\n \r\n a71a4eU2zsj7e-vmh-b54283a-")).toBe(
+			true,
+		);
+		expect(isWarmupMessage("Yasmine\r\n b54283a-N-a71a4eU2zsj7e-")).toBe(true);
 	});
 
 	it("leaves ordinary mail alone", () => {

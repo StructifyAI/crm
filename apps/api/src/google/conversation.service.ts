@@ -1,4 +1,4 @@
-import type { Db } from "@crm/db";
+import { type Db, EmailClassification } from "@crm/db";
 import { liveContactsByEmail } from "@crm/db/contact-email";
 import { parseStoredRecipients } from "@crm/validation/email-recipients";
 import { Injectable, NotFoundException } from "@nestjs/common";
@@ -20,6 +20,12 @@ export class ConversationService {
 				company: { select: { id: true, name: true } },
 				contact: { select: { id: true, firstName: true, lastName: true } },
 				messages: {
+					where: {
+						OR: [
+							{ classification: null },
+							{ classification: { not: EmailClassification.AUTOMATED } },
+						],
+					},
 					orderBy: { sentAt: "asc" },
 					select: {
 						id: true,

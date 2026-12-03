@@ -25,6 +25,7 @@ import {
 	MailboxMatchService,
 	type MatchContext,
 } from "./mailbox-match.service";
+import { isWarmupMessage } from "./message-text";
 import { ThreadWriterService } from "./thread-writer.service";
 
 export type CorrespondenceBackfill = {
@@ -93,6 +94,7 @@ export class CorrespondenceBackfillService {
 						recipients: true,
 						classification: true,
 						correspondence: true,
+						body: true,
 					},
 				},
 			},
@@ -142,18 +144,22 @@ export class CorrespondenceBackfillService {
 				thread.messages.map(async (message) => ({
 					id: message.id,
 					correspondence:
-						message.direction === EmailDirection.OUTBOUND ||
-						(await this.verdict(message, context, addressed, verdicts)),
+						!isWarmupMessage(message.body ?? "") &&
+						(message.direction === EmailDirection.OUTBOUND ||
+							(await this.verdict(message, context, addressed, verdicts))),
 				})),
 			);
 			const classificationFlips = thread.messages
-				.filter((message) => all || message.classification === null)
+				.filter(
+					(message) =>
+						all ||
+						message.classification === null ||
+						isWarmupMessage(message.body ?? ""),
+				)
 				.flatMap((message) => {
-					const classification = classifyEmail(
-						message,
-						classificationContext,
-						addressed,
-					);
+					const classification = isWarmupMessage(message.body ?? "")
+						? EmailClassification.AUTOMATED
+						: classifyEmail(message, classificationContext, addressed);
 					return classification !== message.classification
 						? [{ id: message.id, classification }]
 						: [];
