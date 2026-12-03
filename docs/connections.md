@@ -246,20 +246,14 @@ An `email_sent` webhook updates that status line and files an `EMAIL` activity.
 The activity carries the sent subject and text, is stamped with Instantly's timestamp,
 and lands on the contact, its company, and the company's most recently active open deal.
 Sends are deduplicated on Instantly's `email_id`, so retried webhooks do not double-file.
-The same API key also polls `GET /api/v2/emails?email_type=sent` every 15 minutes
-(`/internal/sync/instantly-emails`) and files every sent email the same way, so a
-missed or unsubscribed webhook does not lose a touch. Instantly's email `id` is the
-webhook's `email_id`, so a send seen on both paths is filed once. The first run walks
-the full history from the oldest email; `AppSetting.instantlyEmailCursor` records the
-newest `timestamp_created` after each page, and each tick resumes one second before
-it, so a backfill spans as many 30-second ticks as it needs and never repeats itself.
-`AppSetting.instantlyEmailLeaseUntil` is a two-minute lease: a tick that finds it held
-returns without reading, so the cron and "Sync now" never file the same page twice.
+No cron polls `GET /api/v2/emails`. The Structify `instantly-crm` pipeline walks it
+every 15 minutes and files sends and replies through `POST /rest/activities` with
+`externalId` `instantly:<email id>`. "Sync now" still runs the email walk below once.
 An `email_bounced` or `lead_unsubscribed` webhook marks the campaign lead as bounced or
 unsubscribed (the status line turns to a warning) and files a `NOTE` on the same records.
 A `reply_received` webhook files the reply as an `EMAIL` activity on the same records,
 stamped with the webhook timestamp, with the quoted history stripped from the body.
-After the sent walk finishes, the same tick polls `GET /api/v2/emails?email_type=received`
+After the sent walk finishes, the same run polls `GET /api/v2/emails?email_type=received`
 from `AppSetting.instantlyReplyCursor` and files every reply the same way. Instantly
 exposes the whole inbox of a connected mailbox here, not only campaign replies, so the
 walk is selective. A received email whose sender is a workspace user, a mapped Instantly
