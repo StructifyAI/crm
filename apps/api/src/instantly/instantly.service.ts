@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import { canManageConnections, WORKSPACE_ID } from "@crm/auth/organization";
 import type { Db } from "@crm/db";
 import { SETTINGS_ID } from "@crm/db/settings";
@@ -17,8 +16,6 @@ import type {
 	InstantlySetMailboxOwnerInput,
 	InstantlyStatus,
 } from "./instantly.contracts";
-import { INSTANTLY } from "./instantly-config";
-import { InstantlyEmailSyncService } from "./instantly-email-sync.service";
 import { InstantlySyncService } from "./instantly-sync.service";
 
 @Injectable()
@@ -27,7 +24,6 @@ export class InstantlyService {
 		@InjectDatabase() private readonly db: Db,
 		private readonly access: AgentAccessService,
 		private readonly syncService: InstantlySyncService,
-		private readonly emailSync: InstantlyEmailSyncService,
 	) {}
 
 	async status(userId: string): Promise<InstantlyStatus> {
@@ -35,67 +31,17 @@ export class InstantlyService {
 		const [setting, total, mapped, leadCount] = await Promise.all([
 			this.db.appSetting.findUnique({
 				where: { id: SETTINGS_ID },
-				select: {
-					instantlyWebhookSecret: true,
-					instantlyLastEventAt: true,
-					instantlyApiKey: true,
-					instantlyLastSyncAt: true,
-					instantlySyncError: true,
-					instantlyEmailCursor: true,
-					instantlyReplyCursor: true,
-				},
+				select: { instantlyLastSyncAt: true },
 			}),
 			this.db.instantlyMailbox.count(),
 			this.db.instantlyMailbox.count({ where: { ownerId: { not: null } } }),
 			this.db.instantlyCampaignLead.count(),
 		]);
-		const connected = Boolean(setting?.instantlyWebhookSecret);
-
 		return {
-			connected,
-			webhookPath: connected
-				? `/api/instantly/events/${setting?.instantlyWebhookSecret}`
-				: null,
-			lastEventAt: setting?.instantlyLastEventAt?.toISOString() ?? null,
 			canManage: canManageConnections(role),
 			mailboxes: { total, mapped },
-			apiKeyConfigured: Boolean(setting?.instantlyApiKey),
 			lastSyncAt: setting?.instantlyLastSyncAt?.toISOString() ?? null,
-			syncError: setting?.instantlySyncError ?? null,
 			leads: leadCount,
-			emailsSyncedThrough: setting?.instantlyEmailCursor?.toISOString() ?? null,
-			repliesSyncedThrough:
-				setting?.instantlyReplyCursor?.toISOString() ?? null,
-		};
-	}
-
-	async setApiKey(apiKey: string, userId: string): Promise<InstantlyStatus> {
-		await this.assertCanManage(userId);
-		await this.db.appSetting.upsert({
-			where: { id: SETTINGS_ID },
-			create: { id: SETTINGS_ID, instantlyApiKey: apiKey },
-			update: { instantlyApiKey: apiKey, instantlySyncError: null },
-		});
-		return this.status(userId);
-	}
-
-	async clearApiKey(userId: string): Promise<InstantlyStatus> {
-		await this.assertCanManage(userId);
-		await this.db.appSetting.upsert({
-			where: { id: SETTINGS_ID },
-			create: { id: SETTINGS_ID },
-			update: { instantlyApiKey: null, instantlySyncError: null },
-		});
-		return this.status(userId);
-	}
-
-	async sync(userId: string) {
-		await this.assertCanManage(userId);
-		const emails = await this.emailSync.run();
-		return {
-			emails: emails.filed,
-			replies: emails.repliesFiled,
-			error: emails.error,
 		};
 	}
 
@@ -107,35 +53,6 @@ export class InstantlyService {
 	async pruneCampaignLeads(before: Date, userId: string) {
 		await this.assertCanManage(userId);
 		return this.syncService.prune(before);
-	}
-
-	async connect(userId: string): Promise<InstantlyStatus> {
-		await this.assertCanManage(userId);
-		await this.db.appSetting.upsert({
-			where: { id: SETTINGS_ID },
-			create: {
-				id: SETTINGS_ID,
-				instantlyWebhookSecret: randomBytes(
-					INSTANTLY.webhook.secretBytes,
-				).toString("base64url"),
-			},
-			update: {
-				instantlyWebhookSecret: randomBytes(
-					INSTANTLY.webhook.secretBytes,
-				).toString("base64url"),
-			},
-		});
-		return this.status(userId);
-	}
-
-	async disconnect(userId: string): Promise<InstantlyStatus> {
-		await this.assertCanManage(userId);
-		await this.db.appSetting.upsert({
-			where: { id: SETTINGS_ID },
-			create: { id: SETTINGS_ID },
-			update: { instantlyWebhookSecret: null },
-		});
-		return this.status(userId);
 	}
 
 	async listMailboxes(userId: string): Promise<InstantlyMailbox[]> {

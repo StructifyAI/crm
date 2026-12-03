@@ -20,12 +20,10 @@ import {
 } from "trpc-to-openapi";
 import { AppModule } from "./app.module";
 import type { EnvironmentVariables } from "./config/env.validation";
-import { INSTANTLY } from "./instantly/instantly-config";
 import { ContextLogger } from "./logging/context-logger";
 import { REST_BRIDGE_PATH } from "./trpc/openapi";
 import { createBaseTrpcContext } from "./trpc/trpc.context";
 
-const WEBHOOK_MAX_BODY_BYTES = INSTANTLY.webhook.maxBodyBytes;
 const COMPANY_SIZE_BACKFILL_MAX_BODY_BYTES = 1024 * 1024;
 
 export async function createApp(): Promise<NestExpressApplication> {
@@ -42,7 +40,6 @@ export async function createApp(): Promise<NestExpressApplication> {
 	const cronSecret = config.get("CRON_SECRET", { infer: true });
 
 	app.use(helmet());
-	app.use("/api/instantly/events", readWebhookBody);
 	app.use(
 		"/internal/sync/company-size-backfill",
 		readCompanySizeBackfillBody(cronSecret),
@@ -134,31 +131,6 @@ export async function createApp(): Promise<NestExpressApplication> {
 	});
 
 	return app;
-}
-
-function readWebhookBody(
-	request: Request & { rawBody?: Buffer },
-	_response: Response,
-	next: NextFunction,
-): void {
-	if (
-		request.method !== "POST" ||
-		!request.headers["content-type"]?.startsWith("application/json")
-	) {
-		next();
-		return;
-	}
-	const chunks: Buffer[] = [];
-	let size = 0;
-	request.on("data", (chunk: Buffer) => {
-		size += chunk.length;
-		if (size <= WEBHOOK_MAX_BODY_BYTES) chunks.push(chunk);
-	});
-	request.on("end", () => {
-		request.rawBody = Buffer.concat(chunks);
-		next();
-	});
-	request.on("error", next);
 }
 
 function readCompanySizeBackfillBody(secret: string | undefined) {

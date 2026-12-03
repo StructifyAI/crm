@@ -35,7 +35,6 @@ import type { EnvironmentVariables } from "../config/env.validation";
 import { ContactClockService } from "../contact-events/contact-clock.service";
 import { ContactEventsSyncService } from "../contact-events/contact-events-sync.service";
 import { ActivityStampService } from "../crm/activity-stamp.service";
-import { InstantlyEmailSyncService } from "../instantly/instantly-email-sync.service";
 import { CorrespondenceBackfillService } from "../mailbox/correspondence-backfill.service";
 import { DealLinkService } from "../mailbox/deal-link.service";
 import { ActivityDirectionBackfillService } from "./activity-direction-backfill.service";
@@ -58,7 +57,6 @@ export class SyncController {
 
 	constructor(
 		private readonly sync: MailboxSyncService,
-		private readonly instantlyEmails: InstantlyEmailSyncService,
 		private readonly dealLinks: DealLinkService,
 		private readonly correspondence: CorrespondenceBackfillService,
 		private readonly activityDirections: ActivityDirectionBackfillService,
@@ -121,26 +119,6 @@ export class SyncController {
 	@ApiExcludeEndpoint()
 	async googleViaPost(@Headers("authorization") authorization?: string) {
 		return this.run(authorization);
-	}
-
-	@Get("instantly-emails")
-	@AllowAnonymous()
-	@ApiOperation({
-		summary: "File Instantly sent emails and replies on the timeline",
-	})
-	async instantlyEmailsViaGet(
-		@Headers("authorization") authorization?: string,
-	) {
-		return this.runInstantlyEmails(authorization);
-	}
-
-	@Post("instantly-emails")
-	@AllowAnonymous()
-	@ApiExcludeEndpoint()
-	async instantlyEmailsViaPost(
-		@Headers("authorization") authorization?: string,
-	) {
-		return this.runInstantlyEmails(authorization);
 	}
 
 	@Get("deal-links")
@@ -383,11 +361,6 @@ export class SyncController {
 	private async run(authorization?: string) {
 		this.assertSecret(authorization);
 		return this.sync.runDue();
-	}
-
-	private async runInstantlyEmails(authorization?: string) {
-		this.assertSecret(authorization);
-		return this.instantlyEmails.run();
 	}
 
 	private async runReconcile(authorization?: string) {

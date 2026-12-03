@@ -1,4 +1,4 @@
-export const instantlyStates = [
+const instantlyStates = [
 	"queued",
 	"active",
 	"paused",

@@ -222,51 +222,25 @@ microsoft, nextjs, slack, stripe, vercel. **Stripe is there** — use it.
 
 ## Instantly
 
-Instantly sends webhook events to `/api/instantly/events/:secret`.
-The webhook secret stays in the URL and rotates from the connection page.
-Malformed payloads return 204 to prevent repeated vendor retries.
-Only a reply creates a contact or company, through the standard intake filters.
-Sends, bounces, unsubscribes and the campaign sync update contacts that already exist
-and skip leads who are not in the CRM, so a cold-emailed lead enters the CRM on reply.
-A filed reply, an out-of-office included, goes on the company's open deal. When the
-company has none, the reply opens an `ENGAGED` deal named after the company, owned by
-the sending mailbox's owner, with the contact on it.
+The CRM has no Instantly webhook, API key or email cron. The Structify `instantly-crm`
+pipeline reads Instantly every 15 minutes and writes through CRM REST.
+Sent emails and replies file through `POST /rest/activities` with `externalId`
+`instantly:<email id>`, so a retried run does not double-file. A reply with no open deal
+opens a Direct deal from the pipeline.
+The pipeline sends each page of campaign leads with its campaign to
+`POST /rest/instantly/campaign-leads` (at most 25 leads, under the 100 KB body limit).
+The API maps the campaign's mailboxes, fills contact owners and upserts
+`InstantlyCampaignLead` rows for leads that are already contacts.
+After a full pass the pipeline calls `POST /rest/instantly/campaign-leads/prune` with the
+pass start time. The API deletes campaign leads that pass did not see and sets
+`instantlyLastSyncAt`.
+Only leads enrolled in campaigns are imported. Lead-list-only leads are ignored.
 Each sending mailbox maps to one workspace member as its contact owner.
-Every sync fills the owner for unowned contacts.
+Every pass fills the owner for unowned contacts.
 A new mailbox takes the owner of its campaign when every mapped mailbox in that
 campaign has the same owner. Other unmapped mailboxes stay unowned.
-No cron walks campaign leads. The Structify `instantly-crm` pipeline walks every
-campaign's leads every 15 minutes, active campaigns first, and sends each page with its
-campaign to `POST /rest/instantly/campaign-leads` (at most 25 leads, under the 100 KB body limit). The API maps the
-campaign's mailboxes, fills contact owners and upserts `InstantlyCampaignLead` rows for
-leads that are already contacts. After a full pass the pipeline calls
-`POST /rest/instantly/campaign-leads/prune` with the pass start time, which deletes
-campaign leads that pass did not see and sets `instantlyLastSyncAt`.
-Only leads enrolled in campaigns are imported. Lead-list-only leads are ignored.
 The contact status line shows the campaign state and expected next email.
-An `email_sent` webhook updates that status line and files an `EMAIL` activity.
-The activity carries the sent subject and text, is stamped with Instantly's timestamp,
-and lands on the contact, its company, and the company's most recently active open deal.
-Sends are deduplicated on Instantly's `email_id`, so retried webhooks do not double-file.
-No cron polls `GET /api/v2/emails`. The Structify `instantly-crm` pipeline walks it
-every 15 minutes and files sends and replies through `POST /rest/activities` with
-`externalId` `instantly:<email id>`. "Sync now" still runs the email walk below once.
-An `email_bounced` or `lead_unsubscribed` webhook marks the campaign lead as bounced or
-unsubscribed (the status line turns to a warning) and files a `NOTE` on the same records.
-A `reply_received` webhook files the reply as an `EMAIL` activity on the same records,
-stamped with the webhook timestamp, with the quoted history stripped from the body.
-After the sent walk finishes, the same run polls `GET /api/v2/emails?email_type=received`
-from `AppSetting.instantlyReplyCursor` and files every reply the same way. Instantly
-exposes the whole inbox of a connected mailbox here, not only campaign replies, so the
-walk is selective. A received email whose sender is a workspace user, a mapped Instantly
-mailbox, or a workspace domain is skipped. When the row's `lead` is an
-external address and the sender is that lead or shares its domain, the reply files and
-creates the contact when missing. Any other sender files only when the contact already
-exists in the CRM; a reminder tool, a calendar notice, or a newsletter that lands in the
-mailbox creates nothing. The API knows the email `id`; the webhook knows only the Unibox
-thread, so a reply is a duplicate when the `id` matches, or when the thread matches and
-the timestamps fall within `INSTANTLY.emails.replyMatchWindowMs`. Each filed reply adds
-one to the campaign lead's `replyCount`.
+The connection page shows the last pass, the lead count and the mailbox owners.
 
 ## Extrovert
 

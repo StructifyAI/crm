@@ -1347,7 +1347,6 @@ model FieldDefinition {
 
   options                     FieldOption[]
   values                      FieldValue[]
-  extrovertConnectionSettings AppSetting[]  @relation("ExtrovertConnectionField")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1723,31 +1722,13 @@ model AppSetting {
   trackingCookieDays         Int              @default(395)
   trackingConfigHash         String?
   trackingPaused             Boolean          @default(false)
-  instantlyWebhookSecret     String?
-  instantlyLastEventAt       DateTime?
-  instantlyApiKey            String?
   instantlyLastSyncAt        DateTime?
   instantlySyncError         String?
   instantlySyncResume        Json?
-  instantlyEmailCursor       DateTime?
-  instantlyEmailLeaseUntil   DateTime?
-  instantlyReplyCursor       DateTime?
   duplicateContactCursor     String?
   duplicateCompanyCursor     String?
   duplicateContactsComplete  Boolean          @default(false)
   duplicateCompaniesComplete Boolean          @default(false)
-  extrovertApiKey            String?
-  extrovertWebhookSecret     String?
-  extrovertLastEventAt       DateTime?
-  extrovertLastSyncAt        DateTime?
-  extrovertLastSyncError     String?
-  extrovertSyncResume        Json?
-  extrovertEngagementResume  Json?
-  extrovertEngagementSyncAt  DateTime?
-  extrovertConnectionFieldId String?
-  unipileDmState             Json?
-  unipileDmSyncAt            DateTime?
-  extrovertConnectionField   FieldDefinition? @relation("ExtrovertConnectionField", fields: [extrovertConnectionFieldId], references: [id], onDelete: SetNull)
 
   updatedAt DateTime @updatedAt
 
