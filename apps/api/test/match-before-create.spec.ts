@@ -9,7 +9,6 @@ import { ActivityStampService } from "../src/crm/activity-stamp.service";
 import { intakeContact } from "../src/crm/contact-intake";
 import { EnrichmentLogService } from "../src/crm/enrichment-log.service";
 import type { DealsService } from "../src/deals/deals.service";
-import { ExtrovertFilingService } from "../src/extrovert/extrovert-filing.service";
 import type { FieldsService } from "../src/fields/fields.service";
 import { InstantlyFilingService } from "../src/instantly/instantly-filing.service";
 import type { MatchContext } from "../src/mailbox/mailbox-match.service";
@@ -39,13 +38,6 @@ const instantly = new InstantlyFilingService(
 	stamp,
 	noContactEvents,
 	{} as DealsService,
-);
-const extrovert = new ExtrovertFilingService(
-	db,
-	agent,
-	stamp,
-	{} as DealsService,
-	companies,
 );
 const fields = {
 	queueBackfillForNewRecord: async () => undefined,
@@ -148,37 +140,6 @@ afterAll(async () => {
 });
 
 describe("match before create", () => {
-	it("matches Extrovert trailing LinkedIn ids", async () => {
-		const existingId = await createContact({
-			firstName: "Nathen",
-			lastName: "Ankrom",
-			email: "natea@genuinemachine.com",
-			linkedinUrl: "https://www.linkedin.com/in/nate-ankrom-8161b068",
-		});
-		const countBefore = await db.contact.count({
-			where: { email: "natea@genuinemachine.com" },
-		});
-
-		const result = await extrovert.resolveContacts([
-			{
-				linkedinUrl: "https://linkedin.com/in/nate-a-8161b068",
-				firstName: "Nate",
-				lastName: "Ankrom",
-				queueEnrichment: false,
-			},
-		]);
-
-		expect(result.values().next().value).toMatchObject({
-			id: existingId,
-			created: false,
-		});
-		expect(
-			await db.contact.count({
-				where: { email: "natea@genuinemachine.com" },
-			}),
-		).toBe(countBefore);
-	});
-
 	it("matches contacts.create by LinkedIn and removes a DBA suffix", async () => {
 		const companyId = await createCompany(
 			"SWF Industrial",

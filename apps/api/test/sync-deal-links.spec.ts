@@ -9,8 +9,6 @@ import type { EnvironmentVariables } from "../src/config/env.validation";
 import type { ContactClockService } from "../src/contact-events/contact-clock.service";
 import type { ContactEventsSyncService } from "../src/contact-events/contact-events-sync.service";
 import type { ActivityStampService } from "../src/crm/activity-stamp.service";
-import type { ExtrovertEngagementSyncService } from "../src/extrovert/extrovert-engagement-sync.service";
-import type { ExtrovertSyncService } from "../src/extrovert/extrovert-sync.service";
 import type { InstantlyEmailSyncService } from "../src/instantly/instantly-email-sync.service";
 import type { InstantlySyncService } from "../src/instantly/instantly-sync.service";
 import type { LinkedinAdsReportingService } from "../src/linkedin-ads/linkedin-ads-reporting.service";
@@ -82,8 +80,6 @@ const contactEvents = {
 const unused = {} as unknown as MailboxSyncService &
 	InstantlySyncService &
 	InstantlyEmailSyncService &
-	ExtrovertSyncService &
-	ExtrovertEngagementSyncService &
 	ActivityDirectionBackfillService &
 	CompanyDomainBackfillService &
 	ContactEventsSyncService &
@@ -96,9 +92,6 @@ function controller(secret: string | undefined): SyncController {
 	} as unknown as ConfigService<EnvironmentVariables, true>;
 
 	return new SyncController(
-		unused,
-		unused,
-		unused,
 		unused,
 		unused,
 		unused,

@@ -25,7 +25,6 @@ import { dashboardSummaryInput, dashboardSummaryOutput } from "../dashboard/dash
 import { dealListInput, dealListOutput, dealIdInput, dealDetailOutput, dealCreateInput, dealCreateOutput, dealUpdateArgs, dealMutateOutput, setStageInput, dealSetStageOutput, dealContactsInput, dealContactOptionsOutput, dealAttachContactInput, dealContactLinkOutput, dealDetachContactInput, dealContactRoleInput, dealContactRoleOutput, dealBulkOwnerInput, dealBulkResultOutput, dealBulkStageInput, dealBulkInput } from "../deals/deals.contracts";
 import { duplicatesListInput, duplicatesListOutput, duplicateMergeInput, duplicateDecisionOutput, duplicateDecisionInput } from "../duplicates/duplicates.contracts";
 import { enrichmentQueueInput } from "@crm/validation/enrichment-queue";
-import { extrovertStatusOutput, extrovertApiKeyInput, extrovertSyncOutput, extrovertSetConnectionFieldInput, extrovertMembersOutput, extrovertSetMemberOwnerInput, extrovertMemberOutput, extrovertRemoveMemberInput } from "../extrovert/extrovert.contracts";
 import { fieldListInput, fieldListOutput, fieldByKeyInput, serializedFieldOutput, fieldEntityInput, fieldFiltersOutput, fieldIdInput, fieldCoverageOutput, fieldCreateInput, fieldUpdateArgs, fieldReorderInput, fieldReorderOutput, fieldDeleteOutput, fieldBackfillOutput } from "../fields/fields.contracts";
 import { googleConnectionStatusOutput, setAutoCreateInput, suppressDomainInput, suppressDomainOutput, threadInput, emailThreadOutput, calendarEventInput, calendarEventOutput } from "../google/google.contracts";
 import { purgeSyncedDataOutput, revokeAccessOutput, microsoftConnectionStatusOutput, setOutlookAutoCreateInput } from "../microsoft/microsoft.contracts";
@@ -566,42 +565,6 @@ const appRouter = t.router({
 	scheduledTotal: z.number(),
 }))
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
-    }),
-  extrovert: t.router({
-    status: publicProcedure
-      .output(extrovertStatusOutput)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    connect: publicProcedure
-      .output(extrovertStatusOutput)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    disconnect: publicProcedure
-      .output(extrovertStatusOutput)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    setApiKey: publicProcedure
-      .input(extrovertApiKeyInput)
-      .output(extrovertStatusOutput)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    clearApiKey: publicProcedure
-      .output(extrovertStatusOutput)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    sync: publicProcedure
-      .output(extrovertSyncOutput)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    setConnectionField: publicProcedure
-      .input(extrovertSetConnectionFieldInput)
-      .output(extrovertStatusOutput)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    listMembers: publicProcedure
-      .output(extrovertMembersOutput)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    setMemberOwner: publicProcedure
-      .input(extrovertSetMemberOwnerInput)
-      .output(extrovertMemberOutput)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    removeMember: publicProcedure
-      .input(extrovertRemoveMemberInput)
-      .output(z.void())
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   fields: t.router({
     list: publicProcedure

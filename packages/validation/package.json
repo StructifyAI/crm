@@ -35,11 +35,6 @@
 		"./instantly-api": "./src/instantly-api.ts",
 		"./linkedin-ads-api": "./src/linkedin-ads-api.ts",
 		"./instantly-sync-resume": "./src/instantly-sync-resume.ts",
-		"./extrovert-api": "./src/extrovert-api.ts",
-		"./extrovert-list-sync-resume": "./src/extrovert-list-sync-resume.ts",
-		"./extrovert-engagement-resume": "./src/extrovert-engagement-resume.ts",
-		"./extrovert-sync-resume": "./src/extrovert-sync-resume.ts",
-		"./extrovert-webhook": "./src/extrovert-webhook.ts",
 		"./linkedin-url": "./src/linkedin-url.ts",
 		"./search-config": "./src/search-config.ts"
 	},

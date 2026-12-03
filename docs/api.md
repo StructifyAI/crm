@@ -257,10 +257,7 @@ Two rules follow for the serverless build:
 - **LinkedIn DMs come from the Structify `unipile-crm` pipeline, not the API.** It files
   each message through `POST /rest/activities` with `externalId` `unipile:<message id>`,
   subject `LinkedIn messages with <seat>` and body `<author> (<ISO time>): <text>`, the
-  transcript shape `ContactEventsService` reads into LinkedIn events. Extrovert lists only
-  chats still in a campaign, so it syncs comments only.
-- **The Extrovert ICP list sync asks `/internal/crm/judge-headlines` through the agent bridge**
-  to classify employer changes; missing, invalid or timed-out answers become `none`.
+  transcript shape `ContactEventsService` reads into LinkedIn events.
 - **Only correspondence moves the clocks.** `ThreadWriterService` stores every message
   on a thread it already files, but sets `EmailMessage.correspondence` from the sender:
   the synced mailbox, an Instantly mailbox account, any internal address or domain, a known contact's email, or a
