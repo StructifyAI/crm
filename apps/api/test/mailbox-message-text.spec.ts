@@ -393,6 +393,7 @@ describe("isWarmupMessage", () => {
 		expect(isWarmupMessage("Regards, Brede 6f4a3f74e- 60hdJd-646cbc9e-")).toBe(
 			true,
 		);
+		expect(isWarmupMessage("Thanks eac65e9w-luSiB-b54283a-")).toBe(true);
 	});
 
 	it("leaves ordinary mail alone", () => {
@@ -402,5 +403,7 @@ describe("isWarmupMessage", () => {
 			),
 		).toBe(false);
 		expect(isWarmupMessage("Order PO-4471-A8 ships Friday.")).toBe(false);
+		expect(isWarmupMessage("Order PO-4471-A8-\nships Friday.")).toBe(false);
+		expect(isWarmupMessage("a state-of-the-\nart line")).toBe(false);
 	});
 });
