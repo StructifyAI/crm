@@ -306,7 +306,9 @@ Two rules follow for the serverless build:
 ## People on a deal
 
 `DealContact` is the join, and `deals.attachContact` / `detachContact` /
-`setContactRole` are the only ways to write it. `deals.contactOptions` is what the
+`setContactRole` are the only ways to write it after the deal exists. `deals.create`
+takes `contacts` so a deal opened with `auto` on has its eligible recipient in the
+same transaction. `deals.contactOptions` is what the
 picker reads.
 
 - **A contact on a deal works at that deal's company**, enforced in the service and

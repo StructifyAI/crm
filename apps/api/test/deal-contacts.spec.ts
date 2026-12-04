@@ -3,6 +3,7 @@ import { db } from "@crm/db";
 import type { AgentTriggerService } from "../src/agent/agent-trigger.service";
 import { ActivityStampService } from "../src/crm/activity-stamp.service";
 import { ConversionService } from "../src/currency/conversion.service";
+import { dealCreateInput } from "../src/deals/deals.contracts";
 import { DealsService } from "../src/deals/deals.service";
 import { FieldsService } from "../src/fields/fields.service";
 import { withDiscardedCrmEvents } from "./agent-trigger.stub";
@@ -211,6 +212,55 @@ describe("bringing a contact onto a deal", () => {
 				fields.applyValues(tx, "DEAL", dealId, { auto: "true" }),
 			),
 		).rejects.toThrow("Auto requires an eligible deal contact.");
+	});
+
+	it("creates an automatic deal with its contacts in one call", async () => {
+		const name = `Auto with contact ${suffix}`;
+		await expect(
+			deals.create({
+				name,
+				companyId,
+				ownerId: userId,
+				fields: { auto: true },
+				contacts: [{ contactId: colleagueId, role: "Not primary contact" }],
+			}),
+		).rejects.toThrow("Auto requires an eligible deal contact.");
+		await expect(
+			deals.create({
+				name,
+				companyId,
+				ownerId: userId,
+				contacts: [{ contactId: outsiderId }],
+			}),
+		).rejects.toThrow("That contact does not work at the deal company.");
+		expect(
+			dealCreateInput.safeParse({
+				name,
+				companyId,
+				ownerId: userId,
+				contacts: [
+					{ contactId: colleagueId, role: "Champion" },
+					{ contactId: colleagueId },
+				],
+			}).success,
+		).toBe(false);
+		expect(await db.deal.count({ where: { companyId, name } })).toBe(0);
+
+		const created = await deals.create({
+			name,
+			companyId,
+			ownerId: userId,
+			fields: { auto: true },
+			contacts: [{ contactId: colleagueId, role: "Champion" }],
+		});
+		const detail = await deals.byId(created.id);
+		expect(detail.contacts.map(({ id, role }) => ({ id, role }))).toEqual([
+			{ id: colleagueId, role: "Champion" },
+		]);
+		expect(detail.fields.find((field) => field.key === "auto")?.value).toBe(
+			true,
+		);
+		await db.deal.delete({ where: { id: created.id } });
 	});
 
 	it("preserves auto until the last eligible recipient is lost", async () => {
