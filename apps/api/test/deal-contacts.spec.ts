@@ -213,6 +213,44 @@ describe("bringing a contact onto a deal", () => {
 		).rejects.toThrow("Auto requires an eligible deal contact.");
 	});
 
+	it("creates an automatic deal with its contacts in one call", async () => {
+		const name = `Auto with contact ${suffix}`;
+		await expect(
+			deals.create({
+				name,
+				companyId,
+				ownerId: userId,
+				fields: { auto: true },
+				contacts: [{ contactId: colleagueId, role: "Not primary contact" }],
+			}),
+		).rejects.toThrow("Auto requires an eligible deal contact.");
+		await expect(
+			deals.create({
+				name,
+				companyId,
+				ownerId: userId,
+				contacts: [{ contactId: outsiderId }],
+			}),
+		).rejects.toThrow("That contact does not work at the deal company.");
+		expect(await db.deal.count({ where: { companyId, name } })).toBe(0);
+
+		const created = await deals.create({
+			name,
+			companyId,
+			ownerId: userId,
+			fields: { auto: true },
+			contacts: [{ contactId: colleagueId, role: "Champion" }],
+		});
+		const detail = await deals.byId(created.id);
+		expect(detail.contacts.map(({ id, role }) => ({ id, role }))).toEqual([
+			{ id: colleagueId, role: "Champion" },
+		]);
+		expect(detail.fields.find((field) => field.key === "auto")?.value).toBe(
+			true,
+		);
+		await db.deal.delete({ where: { id: created.id } });
+	});
+
 	it("preserves auto until the last eligible recipient is lost", async () => {
 		await deals.setContactRole({ dealId, contactId: championId, role: null });
 		await deals.attachContact({ dealId, contactId: colleagueId });
