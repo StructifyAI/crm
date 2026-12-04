@@ -67,6 +67,12 @@ export const dealCreateInput = z.object({
 				role: dealContactRole.optional(),
 			}),
 		)
+		.refine(
+			(contacts) =>
+				new Set(contacts.map(({ contactId }) => contactId)).size ===
+				contacts.length,
+			"Each contact can be on the deal only once.",
+		)
 		.optional(),
 });
 
