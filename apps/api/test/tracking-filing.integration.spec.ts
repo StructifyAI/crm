@@ -12,12 +12,18 @@ import {
 	CONTACTS_PER_HOUR,
 	contactWindowKey,
 } from "@crm/db/tracking";
+import type { ConfigService } from "@nestjs/config";
 import type { AgentTriggerService } from "../src/agent/agent-trigger.service";
 import { CompanyDirectoryService } from "../src/companies/company-directory.service";
+import type { EnvironmentVariables } from "../src/config/env.validation";
 import { ActivityStampService } from "../src/crm/activity-stamp.service";
+import { ConversionService } from "../src/currency/conversion.service";
+import { DealsService } from "../src/deals/deals.service";
+import { FieldsService } from "../src/fields/fields.service";
 import { TrackingCounterService } from "../src/tracking/tracking-counter.service";
 import { TrackingFilingService } from "../src/tracking/tracking-filing.service";
 import { withDiscardedCrmEvents } from "./agent-trigger.stub";
+import { noContactEvents } from "./contact-events.stub";
 
 const suffix = process.env.TEST_RUN_ID ?? "filing-spec";
 const domain = `visitors-${suffix}.test`;
@@ -38,15 +44,40 @@ const agent = {
 const stamp = new ActivityStampService(db);
 const counters = new TrackingCounterService(db);
 const directory = new CompanyDirectoryService(agent);
-const filing = new TrackingFilingService(db, counters, directory, agent, stamp);
+const fields = new FieldsService(db, agent);
+const deals = new DealsService(
+	db,
+	agent,
+	stamp,
+	new ConversionService(db),
+	fields,
+	noContactEvents,
+);
+let ownerEmail = "";
+const config = {
+	get: () => ownerEmail,
+} as unknown as ConfigService<EnvironmentVariables, true>;
+const filing = new TrackingFilingService(
+	db,
+	counters,
+	directory,
+	agent,
+	stamp,
+	deals,
+	config,
+);
 
 let userId: string;
 
-async function submit(email: string | null, name: string | null = "Dana Reed") {
+async function submit(
+	email: string | null,
+	name: string | null = "Dana Reed",
+	path = "/pricing",
+) {
 	const row = await db.formSubmission.create({
 		data: {
 			host,
-			path: "/pricing",
+			path,
 			email,
 			fields: name ? { name, email: email ?? "" } : {},
 			dedupeKey: `${suffix}-${Math.random().toString(36).slice(2)}`,
@@ -58,6 +89,7 @@ async function submit(email: string | null, name: string | null = "Dana Reed") {
 		id: row.id,
 		email,
 		host,
+		path,
 		visitorId: `visitor-${Math.random().toString(36).slice(2, 12)}`,
 		name,
 	});
@@ -72,6 +104,7 @@ async function submit(email: string | null, name: string | null = "Dana Reed") {
 
 async function clean() {
 	await db.activity.deleteMany({ where: { body: { contains: host } } });
+	await db.deal.deleteMany({ where: { company: { domain } } });
 	await db.formSubmission.deleteMany({ where: { host } });
 	await db.trackedVisitor.deleteMany({
 		where: { id: { startsWith: "visitor-" } },
@@ -106,6 +139,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
 	queued.length = 0;
+	ownerEmail = "";
 	await db.trackingCounter.deleteMany({ where: {} });
 });
 
@@ -204,6 +238,7 @@ describe("filing a form submission", () => {
 				id: row.id,
 				email,
 				host,
+				path: "/pricing",
 				visitorId: `visitor-raced-${suffix}`.slice(0, 64),
 				name,
 			});
@@ -245,6 +280,7 @@ describe("filing a form submission", () => {
 					id: row.id,
 					email,
 					host,
+					path: "/pricing",
 					visitorId: null,
 					name,
 				}),
@@ -303,6 +339,52 @@ describe("filing a form submission", () => {
 		expect(outcome.filed).toBe(false);
 		expect(stored?.contactId).toBeNull();
 		expect(stored?.skipReason).toBe(CONTACT_CAP_REASON);
+	});
+});
+
+describe("a demo form submission", () => {
+	beforeEach(async () => {
+		await clean();
+		const owner = await db.user.findUniqueOrThrow({
+			where: { id: userId },
+			select: { email: true },
+		});
+		ownerEmail = owner.email;
+	});
+
+	it("opens one engaged deal owned by the configured user", async () => {
+		const email = `alex@${domain}`;
+		await submit(email, "Alex Reed", "/demo");
+		await submit(email, "Alex Reed", "/demo/");
+
+		const opened = await db.deal.findMany({
+			where: { company: { domain } },
+			select: {
+				ownerId: true,
+				stage: true,
+				contacts: { select: { contact: { select: { email: true } } } },
+			},
+		});
+
+		expect(opened).toHaveLength(1);
+		expect(opened[0]?.ownerId).toBe(userId);
+		expect(opened[0]?.stage).toBe("ENGAGED");
+		expect(opened[0]?.contacts.map(({ contact }) => contact.email)).toEqual([
+			email,
+		]);
+	});
+
+	it("opens no deal for a form on another page", async () => {
+		await submit(`alex@${domain}`, "Alex Reed", "/pricing");
+
+		expect(await db.deal.count({ where: { company: { domain } } })).toBe(0);
+	});
+
+	it("opens no deal without a configured owner", async () => {
+		ownerEmail = "";
+		await submit(`alex@${domain}`, "Alex Reed", "/demo");
+
+		expect(await db.deal.count({ where: { company: { domain } } })).toBe(0);
 	});
 });
 

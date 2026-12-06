@@ -112,6 +112,10 @@ export class EnvironmentVariables {
 
 	@IsOptional()
 	@IsString()
+	FORM_DEAL_OWNER_EMAIL?: string;
+
+	@IsOptional()
+	@IsString()
 	BLOB_READ_WRITE_TOKEN?: string;
 
 	@IsOptional()

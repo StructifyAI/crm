@@ -231,6 +231,7 @@ export class TrackingIngestService {
 			id: submission.id,
 			email,
 			host,
+			path,
 			visitorId,
 			name: nameFrom(fields),
 			firstTouch,

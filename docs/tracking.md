@@ -170,6 +170,10 @@ deleted* comes to be true of email and not of forms.
 - **Duplicate delivery retries an unfiled row.** `dedupeKey` collapses a resend
   inside one minute, but if the first attempt died before it filed — no `filedAt`,
   no `skipReason` — the resend is the retry.
+- **A demo form opens a deal.** A claimed submission on a path in
+  `FORM_DEAL.paths` opens an Engaged deal for the contact's company, owned by
+  `FORM_DEAL_OWNER_EMAIL` and with the contact attached. A company with an open
+  deal gets no second one. A free-mail contact has no company and gets no deal.
 - **The agent is told, never asked.** `agent.contactCreated` writes an `AgentTask`.
   No enrichment, no scoring and no identity matching happens here; see `docs/api.md`.
 

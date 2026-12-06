@@ -189,6 +189,9 @@ kept as an alias of the first, so an existing deployment's cron does not break o
 deploy. **Crons live in `apps/api/vercel.json`** — mailboxes `*/5 * * * *`, rates
 daily. Minute-level schedules need a Pro plan; on Hobby it silently becomes daily.
 
+**`FORM_DEAL_OWNER_EMAIL`** names the CRM user who owns the deal a demo form opens.
+Empty means a form opens no deal. See `docs/tracking.md`.
+
 Deliberate absences: **no `GOOGLE_SYNC_ENABLED`** (a switch that can disable a mandatory
 feature is only ever wrong), **no `GOOGLE_WORKSPACE_DOMAIN`** (`ALLOWED_SIGN_IN` already
 says who is internal — two sources is how a colleague becomes a lead), **no
