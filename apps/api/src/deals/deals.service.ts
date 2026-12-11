@@ -323,6 +323,18 @@ export class DealsService {
 		try {
 			const deal = await this.agent.withCrmEvents(async (tx, emit) => {
 				let fields = input.fields ?? {};
+				const contacts = (input.contacts ?? []).map(({ contactId, role }) => ({
+					contactId,
+					role: roleOrNull(role ?? null),
+				}));
+				for (const { contactId } of contacts) {
+					const contact = await this.lockContact(tx, contactId);
+					if (contact.companyId !== input.companyId) {
+						throw new BadRequestException(
+							"That contact does not work at the deal company.",
+						);
+					}
+				}
 				if (reply) {
 					const contact = await this.lockContact(tx, reply.contactId);
 					if (contact.companyId !== input.companyId) {
@@ -347,9 +359,11 @@ export class DealsService {
 						currency,
 						...fx,
 						expectedCloseDate: parseDate(input.expectedCloseDate),
-						contacts: reply
-							? { create: { contactId: reply.contactId } }
-							: undefined,
+						contacts: {
+							create: reply
+								? [...contacts, { contactId: reply.contactId, role: null }]
+								: contacts,
+						},
 					},
 					select: { id: true, name: true, companyId: true },
 				});

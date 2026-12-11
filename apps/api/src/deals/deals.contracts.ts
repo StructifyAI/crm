@@ -45,6 +45,12 @@ const stageEnum = z.enum(
 	Object.values(DealStage) as [DealStage, ...DealStage[]],
 );
 
+const dealContactRole = z
+	.string()
+	.trim()
+	.max(80, "That role is too long.")
+	.nullable();
+
 export const dealCreateInput = z.object({
 	name: z.string().trim().min(1, "A deal needs a name."),
 	companyId: z.string().min(1, "A deal belongs to a company."),
@@ -54,6 +60,20 @@ export const dealCreateInput = z.object({
 	currency: currencyCode.optional(),
 	expectedCloseDate: z.string().nullable().optional(),
 	fields: recordFieldValues.optional(),
+	contacts: z
+		.array(
+			z.object({
+				contactId: z.string().min(1),
+				role: dealContactRole.optional(),
+			}),
+		)
+		.refine(
+			(contacts) =>
+				new Set(contacts.map(({ contactId }) => contactId)).size ===
+				contacts.length,
+			"Each contact can be on the deal only once.",
+		)
+		.optional(),
 });
 
 export type DealCreateInput = z.infer<typeof dealCreateInput>;
@@ -85,12 +105,6 @@ export const setStageInput = z.object({
 });
 
 export type SetStageInput = z.infer<typeof setStageInput>;
-
-const dealContactRole = z
-	.string()
-	.trim()
-	.max(80, "That role is too long.")
-	.nullable();
 
 export const dealContactsInput = z.object({ dealId: z.string() });
 
